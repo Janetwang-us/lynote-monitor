@@ -1,0 +1,2548 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lynote 竞品监控看板</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f7fa;color:#1a1a2e;min-height:100vh}
+  .topbar{background:#fff;border-bottom:1px solid #e8eaf0;padding:12px 24px;display:flex;align-items:center;gap:10px;flex-wrap:nowrap;overflow:hidden;position:sticky;top:0;z-index:100;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+  .topbar h1{font-size:17px;font-weight:700;white-space:nowrap}
+  .topbar input{border:1px solid #dde1ea;border-radius:6px;padding:6px 10px;font-size:12px;width:130px;min-width:0;outline:none;transition:border .2s}
+  .topbar input:focus{border-color:#4f6ef7}
+  .topbar input::placeholder{color:#aab}
+  .btn{background:#4f6ef7;color:#fff;border:none;border-radius:6px;padding:7px 16px;font-size:13px;cursor:pointer;white-space:nowrap;transition:background .2s}
+  .btn:hover{background:#3a58e0}
+  .btn:disabled{background:#b0bec5;cursor:not-allowed}
+  .btn-sm{padding:5px 12px;font-size:12px}
+  .badge-up{display:inline-block;background:#e8f5e9;color:#1b5e20;border:1px solid #a5d6a7;border-radius:5px;padding:1px 8px;font-size:12px;font-weight:700;margin-left:6px;vertical-align:middle}
+  .badge-down{display:inline-block;background:#ffebee;color:#b71c1c;border:1px solid #ef9a9a;border-radius:5px;padding:1px 8px;font-size:12px;font-weight:700;margin-left:6px;vertical-align:middle}
+  .btn-outline{background:transparent;border:1px solid #4f6ef7;color:#4f6ef7}
+  .btn-outline:hover{background:#4f6ef715}
+  .btn-green{background:#10a37f}
+  .btn-green:hover{background:#0d8c6c}
+  .main{padding:24px}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:20px}
+  .tab{padding:8px 16px;border-radius:20px;border:1px solid #dde1ea;background:#fff;font-size:13px;cursor:pointer;transition:all .2s;white-space:nowrap}
+  .tab.active{background:#4f6ef7;border-color:#4f6ef7;color:#fff;font-weight:600}
+  .tab:hover:not(.active){border-color:#4f6ef7;color:#4f6ef7}
+  .panel{display:none}
+  .panel.active{display:block}
+  .ai-card{background:#fff;border-radius:12px;padding:20px;margin-bottom:20px;border:1px solid #e8eaf0;box-shadow:0 1px 4px rgba(0,0,0,.04)}
+  .ai-card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .ai-card-title{font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px}
+  .ai-badge{background:#4f6ef715;color:#4f6ef7;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600}
+  .ai-body{font-size:13.5px;line-height:1.8;color:#444;white-space:pre-wrap;min-height:40px}
+  .ai-body.loading{color:#aab;font-style:italic}
+  .table-card{background:#fff;border-radius:12px;border:1px solid #e8eaf0;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.04)}
+  .table-header{padding:14px 20px;border-bottom:1px solid #f0f2f7;display:flex;align-items:center;justify-content:space-between}
+  .table-header h3{font-size:14px;font-weight:700}
+  .table-header .meta{font-size:12px;color:#aab}
+  table{width:100%;border-collapse:collapse}
+  th{background:#f8f9fc;text-align:left;padding:10px 16px;font-size:12px;font-weight:600;color:#888;border-bottom:1px solid #f0f2f7;white-space:nowrap}
+  td{padding:11px 16px;font-size:13px;border-bottom:1px solid #f7f8fb;vertical-align:middle}
+  tr:last-child td{border-bottom:none}
+  tr:hover td{background:#fafbff}
+  .rank{font-weight:700;color:#888;width:40px;text-align:center}
+  .rank.top3{color:#4f6ef7;font-size:15px}
+  .domain a{color:#1a1a2e;text-decoration:none;font-weight:600}
+  .domain a:hover{color:#4f6ef7;text-decoration:underline}
+  .traffic{font-weight:600;text-align:right}
+  .change{text-align:right;font-weight:600}
+  .change.up{color:#0cad5c}
+  .change.down{color:#e53935}
+  .change.flat{color:#aab}
+  .url{color:#888;font-size:12px;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .url a{color:#4f6ef7;text-decoration:none}
+  .url a:hover{text-decoration:underline}
+  .empty{text-align:center;padding:48px;color:#aab}
+  .status{text-align:center;padding:64px;color:#aab}
+  .status .icon{font-size:40px;margin-bottom:12px}
+  /* 弹窗 */
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;display:flex;align-items:center;justify-content:center}
+  #kwPopup{position:fixed;z-index:10000;background:#fff;border:1px solid #e0e4f0;border-radius:10px;box-shadow:0 8px 32px rgba(0,0,0,.18);padding:16px 18px;min-width:300px;max-width:400px;max-height:420px;overflow-y:auto;display:none}
+  #kwPopup h4{font-size:13px;font-weight:700;margin-bottom:10px;color:#1a1a2e;padding-right:20px}
+  #kwPopup .kw-close{position:absolute;top:10px;right:13px;cursor:pointer;font-size:18px;color:#bbb;line-height:1;background:none;border:none;padding:0}
+  #kwPopup table{width:100%;border-collapse:collapse;font-size:12px}
+  #kwPopup td,#kwPopup th{padding:4px 6px 4px 0;border-bottom:1px solid #f5f5f7}
+  #kwPopup tr:last-child td{border-bottom:none}
+  .modal{background:#fff;border-radius:12px;padding:24px;width:680px;max-width:92vw;display:flex;flex-direction:column;gap:12px}
+  .modal h3{font-size:15px;font-weight:700}
+  .modal textarea{border:1px solid #dde1ea;border-radius:8px;padding:12px;font-size:12.5px;line-height:1.7;resize:none;outline:none;height:340px;font-family:inherit}
+  .modal-footer{display:flex;gap:8px;justify-content:flex-end}
+  /* ── 市场分析 ── */
+  .mkt-section{background:#fff;border-radius:12px;border:1px solid #e8eaf0;padding:20px;margin-top:16px;box-shadow:0 1px 4px rgba(0,0,0,.04)}
+  .mkt-section-title{font-size:14px;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:8px;color:#1a1a2e}
+  .mkt-badge{background:#10a37f20;color:#10a37f;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600}
+  .vol-row{display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+  .vol-card{background:#f8f9fc;border-radius:10px;padding:12px 20px;text-align:center;min-width:110px}
+  .vol-label{font-size:11px;color:#888;margin-bottom:4px}
+  .vol-num{font-size:22px;font-weight:700;color:#1a1a2e}
+  .vol-arrow{font-size:18px;color:#ccc;padding:0 4px}
+  .vol-change{font-size:18px;font-weight:700;padding:12px 20px;border-radius:10px;min-width:100px;text-align:center}
+  .vol-change.up{background:#e8f5e9;color:#1b5e20}
+  .vol-change.down{background:#ffebee;color:#b71c1c}
+  .vol-change.flat{background:#f5f5f5;color:#888}
+  .mkt-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+  @media(max-width:680px){.mkt-grid{grid-template-columns:1fr}}
+  .mkt-sub{background:#f8f9fc;border-radius:10px;padding:14px 16px}
+  .mkt-sub h4{font-size:11px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px}
+  .mkt-kw-table{width:100%;border-collapse:collapse;font-size:12.5px}
+  .mkt-kw-table th{font-size:11px;color:#aab;font-weight:600;padding:4px 6px;border-bottom:1px solid #eee;text-align:left;white-space:nowrap}
+  .mkt-kw-table td{padding:5px 6px;border-bottom:1px solid #f0f2f7;vertical-align:middle}
+  .mkt-kw-table tr:last-child td{border-bottom:none}
+  .mkt-stat-row{display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+  .mkt-stat{display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:10px;font-weight:700}
+  .mkt-stat.emerging{background:#e3f2fd;color:#0d47a1}
+  .mkt-stat.declining{background:#fce4ec;color:#880e4f}
+  .mkt-stat .stat-num{font-size:22px}
+  .mkt-stat .stat-lbl{font-size:12px;font-weight:600}
+  .mkt-overview-table{width:100%;border-collapse:collapse}
+  .mkt-overview-table th{background:#f8f9fc;text-align:left;padding:10px 14px;font-size:12px;font-weight:600;color:#888;border-bottom:1px solid #f0f2f7;white-space:nowrap}
+  .mkt-overview-table td{padding:12px 14px;font-size:13px;border-bottom:1px solid #f7f8fb;vertical-align:middle}
+  .mkt-overview-table tr:hover td{background:#fafbff}
+  .mkt-overview-table tr:last-child td{border-bottom:none}
+  .trend-bar{display:flex;align-items:center;height:6px;border-radius:3px;background:#e8eaf0;width:80px;overflow:hidden}
+  .trend-fill{height:100%;border-radius:3px;background:#4f6ef7}
+  /* ── 排名分析 ── */
+  .rk-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+  @media(max-width:900px){.rk-grid{grid-template-columns:repeat(2,1fr)}}
+  .rk-card{background:#fff;border:1px solid #e8eaf0;border-radius:12px;padding:16px 20px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+  .rk-label{font-size:11px;color:#888;font-weight:600;text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px}
+  .rk-val{font-size:24px;font-weight:800;color:#1a1a2e;line-height:1}
+  .rk-prev{font-size:11px;color:#aab;margin-top:5px}
+  .rk-chg-up{background:#e8f5e9;color:#1b5e20;display:inline-block;font-size:12px;font-weight:700;padding:2px 7px;border-radius:5px;margin-left:6px;vertical-align:middle}
+  .rk-chg-dn{background:#ffebee;color:#b71c1c;display:inline-block;font-size:12px;font-weight:700;padding:2px 7px;border-radius:5px;margin-left:6px;vertical-align:middle}
+  #rankUploadZone{border:2px dashed #c5cae9;border-radius:10px;padding:40px;text-align:center;cursor:pointer;transition:all .2s;background:#f8f9fc;color:#888;font-size:13px}
+  #rankUploadZone:hover,#rankUploadZone.drag{border-color:#4f6ef7;background:#4f6ef708;color:#4f6ef7}
+  #rankXlsxInput{display:none}
+  .rk-kw{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rk-url{max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px}
+  .rk-url a{color:#4f6ef7;text-decoration:none}.rk-url a:hover{text-decoration:underline}
+  .rkup{color:#0cad5c;font-weight:700}.rkdn{color:#e53935;font-weight:700}.rkfl{color:#aab}
+  /* ── 竞品定价 ── */
+  .price-alert{background:#fff8e1;border:1px solid #ffc107;border-radius:10px;padding:14px 18px;margin-bottom:16px;display:flex;gap:12px;align-items:flex-start}
+  .price-alert-icon{font-size:22px;line-height:1}
+  .price-alert-body{font-size:13px;line-height:1.9}
+  .price-alert-title{font-weight:700;font-size:14px;margin-bottom:4px}
+  .price-tag{display:inline-block;background:#e8f5e9;color:#1b5e20;border-radius:4px;padding:1px 8px;font-size:12.5px;font-weight:700}
+  .change-tag{display:inline-block;background:#fff3cd;color:#856404;border-radius:4px;padding:1px 8px;font-size:12px;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+  /* ── 竞品页面分析 ── */
+  .cp-info-bar{background:#fff;border-radius:10px;padding:14px 20px;margin-bottom:16px;border:1px solid #e8eaf0;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;box-shadow:0 1px 4px rgba(0,0,0,.04)}
+  .cp-subtabs{display:flex;gap:4px;flex-wrap:nowrap;margin-bottom:16px;overflow-x:auto;padding-bottom:4px}
+  .cp-subtab{padding:6px 14px;border-radius:16px;border:1px solid #dde1ea;background:#fff;font-size:12px;cursor:pointer;transition:all .2s;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+  .cp-subtab.active{background:#4f6ef7;border-color:#4f6ef7;color:#fff;font-weight:600}
+  .cp-subtab:hover:not(.active){border-color:#4f6ef7;color:#4f6ef7}
+  .cp-del-sub{font-size:13px;line-height:1;opacity:.5;padding:0 1px;border-radius:3px;transition:all .15s}
+  .cp-del-sub:hover{opacity:1;background:rgba(0,0,0,.12);color:#e53935}
+  .cp-panel{display:none}.cp-panel.active{display:block}
+  .cp-lynote-row td{background:#eef3ff!important}
+  .cp-warn{background:#fff8e1;border:1px solid #ffc107;color:#856404;border-radius:4px;padding:2px 7px;font-size:11px;font-weight:600;display:inline-block;margin-left:6px;vertical-align:middle}
+  .cp-upload-zone{border:2px dashed #c5cae9;border-radius:10px;padding:48px;text-align:center;cursor:pointer;transition:all .2s;background:#f8f9fc;color:#888;font-size:13px}
+  .cp-upload-zone:hover,.cp-upload-zone.drag{border-color:#4f6ef7;background:#4f6ef708;color:#4f6ef7}
+  .cp-ov-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+  @media(max-width:900px){.cp-ov-grid{grid-template-columns:repeat(2,1fr)}}
+  .cp-card{background:#fff;border:1px solid #e8eaf0;border-radius:12px;padding:16px 20px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+  .cp-card-label{font-size:11px;color:#888;font-weight:600;text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px}
+  .cp-card-val{font-size:24px;font-weight:800;color:#1a1a2e;line-height:1}
+  .cp-card-sub{font-size:11px;color:#aab;margin-top:5px}
+  .cp-win{color:#0cad5c;font-weight:700}.cp-loss{color:#e53935;font-weight:700}.cp-flat{color:#aab}
+  .cp-status-new{background:#e8f5e9;color:#1b5e20;border-radius:3px;padding:0 6px;font-size:11px;font-weight:700}
+  .cp-status-lost{background:#ffebee;color:#b71c1c;border-radius:3px;padding:0 6px;font-size:11px;font-weight:700}
+  .cp-top5-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+  @media(max-width:700px){.cp-top5-grid{grid-template-columns:1fr}}
+  .cp-top5-card{background:#fff;border-radius:12px;border:1px solid #e8eaf0;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+  .cp-top5-title{font-size:12px;font-weight:700;color:#888;margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px}
+  .cp-top5-item{display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f0f2f7;font-size:13px}
+  .cp-top5-item:last-child{border-bottom:none}
+  .cp-domain-info{background:#f8f9fc;border-radius:8px;padding:12px 16px;margin-bottom:16px;font-size:13px;border:1px solid #e8eaf0}
+  .cp-th-sort{cursor:pointer;user-select:none}.cp-th-sort:hover{color:#4f6ef7}
+  .cp-badge{border-radius:4px;padding:1px 7px;font-size:11px;font-weight:600;display:inline-block;white-space:nowrap;vertical-align:middle}
+  .cp-badge-core{background:#e8eaff;color:#3730a3}
+  .cp-badge-standard{background:#f3f4f6;color:#6b7280}
+  .cp-badge-content{background:#fef3c7;color:#92400e}
+  .cp-badge-trending{background:#fce7f3;color:#9d174d}
+  .cp-badge-multilingual{background:#d1fae5;color:#065f46}
+  .cp-badge-unclassified{background:#f3f4f6;color:#9ca3af}
+  .cp-group-header{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;padding:10px 0 5px;margin-top:4px}
+  .cp-group-header:first-child{margin-top:0;padding-top:0}
+  .cp-fetch-progress{background:#f0f2ff;border:1px solid #c7d2fe;border-radius:7px;padding:9px 12px;margin-bottom:10px;font-size:12px;color:#4338ca}
+  .cp-progress-bar{height:4px;background:#e0e7ff;border-radius:2px;margin-top:5px;overflow:hidden}
+  .cp-progress-fill{height:100%;background:#4f6ef7;transition:width .3s;border-radius:2px}
+  .cp-settings-bar{background:#f8f9fc;border-radius:8px;padding:9px 16px;margin-bottom:12px;border:1px solid #e8eaf0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1>📊 竞品监控</h1>
+  <input id="appId" placeholder="App ID" />
+  <input id="appSecret" placeholder="App Secret" type="password"/>
+  <input id="baseToken" placeholder="Base Token"/>
+  <input id="tableId" placeholder="Table ID"/>
+  <input id="marketTableId" placeholder="Market Table ID" style="display:none"/>
+  <button class="btn" id="loadBtn" onclick="loadData()">载入数据</button>
+  <button class="btn btn-outline" id="allSummaryBtn" style="display:none" onclick="generateAllSummaries()">⚡ 全部生成</button>
+</div>
+
+<div class="main">
+  <div id="root">
+    <div class="status"><div class="icon">🔑</div><div>填写飞书凭据后点击「载入数据」</div></div>
+  </div>
+</div>
+
+<!-- 关键词详情浮窗 -->
+<div id="kwPopup">
+  <button class="kw-close" onclick="closeKwPopup()">×</button>
+  <h4 id="kwPopupTitle"></h4>
+  <div id="kwPopupList"></div>
+</div>
+
+<!-- 竞品页面分析：日期 + 总数填写弹窗 -->
+<div class="overlay" id="cpDateModal" style="display:none">
+  <div class="modal" style="max-height:85vh;overflow-y:auto;width:560px">
+    <h3>📅 设置数据日期 & 页面总数</h3>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 10px">
+      <label style="font-size:13px;font-weight:600;color:#555">本次数据日期<br>
+        <input id="cpCurrentDate" type="date" style="margin-top:5px;width:100%;padding:7px 10px;border:1px solid #dde1ea;border-radius:6px;font-size:13px;outline:none">
+      </label>
+      <label style="font-size:13px;font-weight:600;color:#555">对比基准日期<br>
+        <input id="cpPrevDate" type="date" style="margin-top:5px;width:100%;padding:7px 10px;border:1px solid #dde1ea;border-radius:6px;font-size:13px;outline:none">
+      </label>
+    </div>
+    <div style="font-size:12px;color:#888;margin-bottom:8px">本次上传的域名实际总页面数（选填，留空=未知）· 已有域名数据将被更新，未上传的域名保持不变</div>
+    <div id="cpTotalCountInputs" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:260px;overflow-y:auto;margin-bottom:14px"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline btn-sm" onclick="document.getElementById('cpDateModal').style.display='none'">取消</button>
+      <button class="btn btn-sm" onclick="cpConfirmUpload()">确认上传</button>
+    </div>
+  </div>
+</div>
+<input type="file" id="cpFileInput" accept=".csv" multiple style="display:none" onchange="cpHandleFiles(this.files)">
+
+<!-- 修改日期弹窗 -->
+<div class="overlay" id="cpEditDatesModal" style="display:none">
+  <div class="modal" style="width:400px">
+    <h3>✏️ 修改数据周期日期</h3>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 16px">
+      <label style="font-size:13px;font-weight:600;color:#555">本次数据日期<br>
+        <input id="cpEditCurrentDate" type="date" style="margin-top:5px;width:100%;padding:7px 10px;border:1px solid #dde1ea;border-radius:6px;font-size:13px;outline:none">
+      </label>
+      <label style="font-size:13px;font-weight:600;color:#555">对比基准日期<br>
+        <input id="cpEditPrevDate" type="date" style="margin-top:5px;width:100%;padding:7px 10px;border:1px solid #dde1ea;border-radius:6px;font-size:13px;outline:none">
+      </label>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline btn-sm" onclick="document.getElementById('cpEditDatesModal').style.display='none'">取消</button>
+      <button class="btn btn-sm" onclick="cpSaveDates()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 复制弹窗 -->
+<div class="overlay" id="copyModal" style="display:none">
+  <div class="modal">
+    <h3>📋 复制以下内容，粘贴到 Claude 对话框</h3>
+    <textarea id="promptText" readonly></textarea>
+    <div class="modal-footer">
+      <button class="btn btn-outline btn-sm" onclick="document.getElementById('copyModal').style.display='none'">关闭</button>
+      <button class="btn btn-sm btn-green" id="doCopyBtn">一键复制</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const KEYWORDS = ["ai detector","humanize ai","youtube transcript","youtube video summarizer","note ai","compress image","compress pdf","video to text","audio to text"];
+let allData = {};
+let activeTab = KEYWORDS[0];
+let summaries = {};
+let overallSort = { col: 'kwCount', dir: -1 };
+
+// 从服务端注入的凭据（由 dashboard.js 替换占位符）
+document.getElementById('appId').value = '__APP_ID__';
+document.getElementById('appSecret').value = '__APP_SECRET__';
+document.getElementById('baseToken').value = '__BASE_TOKEN__';
+document.getElementById('tableId').value = '__TABLE_ID__';
+document.getElementById('marketTableId').value = '__MARKET_TABLE_ID__';
+
+let marketData = {};
+let pricingData = [];
+
+function fmtNum(n) {
+  if (!n && n !== 0) return '—';
+  if (n >= 1e9) return (n/1e9).toFixed(1) + 'B';
+  if (n >= 1e6) return (n/1e6).toFixed(1) + 'M';
+  if (n >= 1e3) return (n/1e3).toFixed(1) + 'K';
+  return String(n);
+}
+
+function fmtChange(v) {
+  const n = parseFloat(v);
+  if (isNaN(n)) return { text: '—', cls: 'flat' };
+  if (n > 0) return { text: '+' + n.toFixed(1) + '%', cls: 'up' };
+  if (n < 0) return { text: n.toFixed(1) + '%', cls: 'down' };
+  return { text: '0%', cls: 'flat' };
+}
+
+function esc(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// 解析 "1.5M" / "902.6K" 等为数值
+function parseKMBLocal(str) {
+  if (!str || str === '—' || str === 'N/A') return null;
+  const s = String(str).trim().replace(/,/g, '');
+  if (s.endsWith('M')) return parseFloat(s) * 1e6;
+  if (s.endsWith('K')) return parseFloat(s) * 1e3;
+  if (s.endsWith('B')) return parseFloat(s) * 1e9;
+  const n = parseFloat(s);
+  return isNaN(n) ? null : n;
+}
+// 用上期/本期数值推断 change 的正负符号（scraper 可能丢失符号）
+function signedChangePct(changeStr, lastStr, thisStr) {
+  if (!changeStr || changeStr === '—') return NaN;
+  const s = String(changeStr).replace('%', '').trim();
+  if (s.startsWith('-') || s.startsWith('+')) return parseFloat(s); // 已有符号
+  const last = parseKMBLocal(lastStr), curr = parseKMBLocal(thisStr);
+  const mag = Math.abs(parseFloat(s));
+  if (!isNaN(mag) && last != null && curr != null) return curr < last ? -mag : mag;
+  return parseFloat(s);
+}
+function fmtSignedChange(changeStr, lastStr, thisStr) {
+  return fmtChange(signedChangePct(changeStr, lastStr, thisStr));
+}
+function changeBadge(changeStr, lastStr, thisStr) {
+  var pct = parseFloat(signedChangePct(changeStr, lastStr, thisStr));
+  if (isNaN(pct)) return '';
+  if (pct >= 100) return '<span style="font-size:11px;margin-left:4px" title="爆发增长">🔥</span>';
+  if (pct >= 30)  return '<span style="font-size:11px;margin-left:4px" title="快速增长">🚀</span>';
+  if (pct <= -40) return '<span style="font-size:11px;margin-left:4px" title="急剧下滑">💀</span>';
+  if (pct <= -20) return '<span style="font-size:11px;margin-left:4px" title="明显下滑">📉</span>';
+  return '';
+}
+// 从存储月份（可能是抓取月，比数据月晚1个月）推断实际数据月、上月
+function getMonthPair(storedMonth) {
+  const m = (storedMonth || '').match(/(\d{4})\.(\d{2})/);
+  if (!m) return { thisLabel: '', lastLabel: '', dataMonthStr: storedMonth || '' };
+  let y = parseInt(m[1]), mo = parseInt(m[2]);
+  const today = new Date();
+  // 如果存储月 = 当前月，说明是旧数据用了抓取时间，实际数据是上一月
+  if (mo === today.getMonth() + 1 && y === today.getFullYear()) { mo--; if (mo === 0) { mo = 12; y--; } }
+  const lastMo = mo === 1 ? 12 : mo - 1;
+  const lastY  = mo === 1 ? y - 1 : y;
+  const MN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return {
+    thisLabel:    MN[mo-1] + ' ' + y,
+    lastLabel:    MN[lastMo-1] + ' ' + lastY,
+    dataMonthStr: y + '.' + String(mo).padStart(2,'0') + ' 全球',
+  };
+}
+
+async function loadData() {
+  const appId = document.getElementById('appId').value.trim();
+  const appSecret = document.getElementById('appSecret').value.trim();
+  const baseToken = document.getElementById('baseToken').value.trim();
+  const tableId = document.getElementById('tableId').value.trim();
+  if (!appId || !appSecret || !baseToken || !tableId) { alert('请填写所有飞书凭据'); return; }
+
+  const btn = document.getElementById('loadBtn');
+  btn.disabled = true; btn.textContent = '加载中…';
+
+  const root = document.getElementById('root');
+  const hasDashboard = root.querySelector('.tabs') !== null;
+  if (!hasDashboard) {
+    root.innerHTML = '<div class="status"><div class="icon">⏳</div><div>正在读取飞书数据…</div></div>';
+  }
+
+  try {
+    const marketTableId = document.getElementById('marketTableId').value.trim();
+    const [res, mRes, pRes] = await Promise.all([
+      fetch('/api/data', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({appId, appSecret, baseToken, tableId})
+      }),
+      fetch('/api/market', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({appId, appSecret, baseToken, marketTableId})
+      }),
+      fetch('/api/pricing')
+    ]);
+    const json = await res.json();
+    if (json.error) throw new Error(json.error);
+    allData = json.data;
+    if (json.summaries) summaries = json.summaries;
+    try {
+      const mJson = await mRes.json();
+      if (!mJson.error) marketData = mJson.data || {};
+    } catch(e) { marketData = {}; }
+    try {
+      const pJson = await pRes.json();
+      if (!pJson.error) pricingData = pJson.data || [];
+    } catch(e) { pricingData = []; }
+    renderDashboard();
+    injectCachedSummaries();
+  } catch(e) {
+    if (hasDashboard) {
+      alert('载入失败：' + e.message);
+    } else {
+      root.innerHTML = '<div class="status"><div class="icon">❌</div><div>' + esc(e.message) + '</div></div>';
+    }
+  } finally {
+    btn.disabled = false; btn.textContent = '载入数据';
+  }
+}
+
+function renderDashboard() {
+  const root = document.getElementById('root');
+  document.getElementById('allSummaryBtn').style.display = '';
+
+  // Tabs：整体视图 + 各关键词 + 竞品定价
+  var pricingChangedCount = pricingData.filter(function(r) { return r.priceChange; }).length;
+  var pricingBadge = pricingChangedCount ? ' <span style="background:#ffc107;color:#333;border-radius:8px;padding:0 6px;font-size:11px;font-weight:700;margin-left:4px">' + pricingChangedCount + '</span>' : '';
+  let tabsHtml = '<div class="tabs">'
+    + '<button class="tab' + (activeTab === '__overall__' ? ' active' : '') + '" data-special="overall">📊 整体视图</button>';
+  KEYWORDS.forEach(function(kw, i) {
+    tabsHtml += '<button class="tab' + (kw === activeTab ? ' active' : '') + '" data-idx="' + i + '">' + esc(kw) + '</button>';
+  });
+  tabsHtml += '<button class="tab' + (activeTab === '__pricing__' ? ' active' : '') + '" data-special="pricing">💰 竞品定价' + pricingBadge + '</button>';
+  tabsHtml += '<button class="tab' + (activeTab === '__ranking__' ? ' active' : '') + '" data-special="ranking">📈 排名分析</button>';
+  tabsHtml += '<button class="tab' + (activeTab === '__cp__' ? ' active' : '') + '" data-special="cp">🔍 竞品页面分析</button>';
+  tabsHtml += '</div>';
+
+  // 整体视图面板
+  let panelsHtml = '<div class="panel' + (activeTab === '__overall__' ? ' active' : '') + '" id="panel-overall">' + renderOverallPanel() + '</div>';
+
+  // 各关键词面板
+  KEYWORDS.forEach(function(kw, i) {
+    const records = (allData[kw] || []).slice().sort(function(a,b){return a.rank-b.rank;});
+    panelsHtml += '<div class="panel' + (kw === activeTab ? ' active' : '') + '" id="panel-' + i + '">';
+    panelsHtml += '<div class="ai-card"><div class="ai-card-header"><div class="ai-card-title">🤖 AI 竞争格局分析 <span class="ai-badge">GPT</span></div>';
+    panelsHtml += '<div style="display:flex;gap:8px">';
+    panelsHtml += '<button class="btn btn-sm" data-summary-idx="' + i + '">✨ 生成分析</button>';
+    panelsHtml += '<button class="btn btn-sm btn-green" data-copy-idx="' + i + '">📋 复制到 Claude</button>';
+    panelsHtml += '</div></div>';
+    panelsHtml += '<div class="ai-body loading" id="ai-' + i + '">点击「✨ 生成分析」自动生成竞争洞察</div></div>';
+    if (!records.length) {
+      panelsHtml += '<div class="table-card"><div class="empty">暂无数据</div></div>';
+    } else {
+      const month = records[0].month || '';
+      var topGrowth = new Set(records.slice().filter(function(r){ return parseFloat(r.change) > 0; })
+        .sort(function(a,b){ return parseFloat(b.change)-parseFloat(a.change); })
+        .slice(0,3).map(function(r){ return r.domain; }));
+      var topDecline = new Set(records.slice().filter(function(r){ return parseFloat(r.change) < 0; })
+        .sort(function(a,b){ return parseFloat(a.change)-parseFloat(b.change); })
+        .slice(0,3).map(function(r){ return r.domain; }));
+      panelsHtml += '<div class="table-card"><div class="table-header"><h3>' + esc(kw) + ' — SERP 竞品</h3>'
+        + '<span class="meta">' + esc(month) + ' · ' + records.length + ' 个域名 &nbsp;🚀增长最快 &nbsp;😢下滑最多</span></div>';
+      panelsHtml += '<table><thead><tr><th>排名</th><th>域名</th><th style="text-align:right">月流量</th><th style="text-align:right">更改</th><th>排名最高的网址</th></tr></thead><tbody>';
+      records.forEach(function(r) {
+        const chg = fmtChange(r.change);
+        var badge = topGrowth.has(r.domain) ? '<span class="badge-up">🚀 快涨</span>' : (topDecline.has(r.domain) ? '<span class="badge-down">😢 大跌</span>' : '');
+        panelsHtml += '<tr><td class="rank' + (r.rank <= 3 ? ' top3' : '') + '">' + r.rank + '</td>';
+        panelsHtml += '<td class="domain"><a href="https://' + esc(r.domain) + '" target="_blank">' + esc(r.domain) + '</a>' + badge + '</td>';
+        panelsHtml += '<td class="traffic" style="text-align:right">' + fmtNum(r.clicks) + '</td>';
+        panelsHtml += '<td class="change ' + chg.cls + '">' + chg.text + '</td>';
+        panelsHtml += '<td class="url"><a href="https://' + esc(r.topUrl) + '" target="_blank">' + esc(r.topUrl) + '</a></td></tr>';
+      });
+      panelsHtml += '</tbody></table></div>';
+    }
+    panelsHtml += renderKeywordMarketSection(kw);
+    panelsHtml += '</div>';
+  });
+
+  // 竞品定价面板
+  panelsHtml += '<div class="panel' + (activeTab === '__pricing__' ? ' active' : '') + '" id="panel-pricing">' + renderPricingPanel() + '</div>';
+
+  // 排名分析面板
+  panelsHtml += '<div class="panel' + (activeTab === '__ranking__' ? ' active' : '') + '" id="panel-ranking">' + renderRankingPanelHtml() + '</div>';
+
+  // 竞品页面分析面板
+  panelsHtml += '<div class="panel' + (activeTab === '__cp__' ? ' active' : '') + '" id="panel-cp">' + renderCompetitorPagesPanel() + '</div>';
+
+  root.innerHTML = tabsHtml + panelsHtml;
+
+  document.querySelector('.tab[data-special="overall"]').addEventListener('click', function() { switchTab('__overall__'); });
+  document.querySelector('.tab[data-special="pricing"]').addEventListener('click', function() { switchTab('__pricing__'); });
+  document.querySelector('.tab[data-special="ranking"]').addEventListener('click', function() { switchTab('__ranking__'); });
+  document.querySelector('.tab[data-special="cp"]').addEventListener('click', function() { switchTab('__cp__'); });
+  rankingInit();
+  cpInit();
+  document.querySelectorAll('.tab[data-idx]').forEach(function(btn) {
+    btn.addEventListener('click', function() { switchTab(KEYWORDS[+btn.dataset.idx]); });
+  });
+  document.querySelectorAll('[data-summary-idx]').forEach(function(btn) {
+    btn.addEventListener('click', function() { generateSummary(KEYWORDS[+btn.dataset.summaryIdx]); });
+  });
+  document.querySelectorAll('[data-copy-idx]').forEach(function(btn) {
+    btn.addEventListener('click', function() { openCopyModal(KEYWORDS[+btn.dataset.copyIdx]); });
+  });
+  var overallBtn = document.getElementById('overall-analysis-btn');
+  if (overallBtn) overallBtn.addEventListener('click', generateOverallSummary);
+}
+
+function renderOverallPanel() {
+  // 聚合跨关键词数据
+  var domainMap = {};
+  KEYWORDS.forEach(function(kw) {
+    (allData[kw] || []).forEach(function(r) {
+      if (!r.domain) return;
+      if (!domainMap[r.domain]) domainMap[r.domain] = { kwData: {}, totalClicks: 0 };
+      domainMap[r.domain].kwData[kw] = r.rank;
+      domainMap[r.domain].totalClicks += (Number(r.clicks) || 0);
+    });
+  });
+
+  var all = Object.keys(domainMap).map(function(domain) {
+    var d = domainMap[domain];
+    return { domain: domain, kwCount: Object.keys(d.kwData).length, totalClicks: d.totalClicks, kwData: d.kwData };
+  }).filter(function(d) { return d.kwCount >= 2; });
+
+  all.sort(function(a, b) {
+    var v = overallSort.col === 'totalClicks'
+      ? (a.totalClicks - b.totalClicks)
+      : (a.kwCount - b.kwCount || a.totalClicks - b.totalClicks);
+    return v * overallSort.dir;
+  });
+
+  var maxKwCount = all.reduce(function(m, d) { return Math.max(m, d.kwCount); }, 0);
+
+  function sortArrow(col) {
+    if (overallSort.col !== col) return ' <span style="color:#ccc;font-size:11px">⇅</span>';
+    return overallSort.dir === -1
+      ? ' <span style="color:#4f6ef7;font-size:11px">▼</span>'
+      : ' <span style="color:#4f6ef7;font-size:11px">▲</span>';
+  }
+
+  var html = '<div class="ai-card"><div class="ai-card-header">'
+    + '<div class="ai-card-title">🤖 整体竞争格局分析 <span class="ai-badge">GPT</span></div>'
+    + '<button class="btn btn-sm" id="overall-analysis-btn">✨ 生成整体分析</button>'
+    + '</div><div class="ai-body loading" id="ai-overall">点击「✨ 生成整体分析」获取跨关键词竞争洞察</div></div>';
+
+  if (!all.length) {
+    return html + '<div class="table-card"><div class="empty">请先载入数据</div></div>';
+  }
+
+  html += '<div class="table-card"><div class="table-header"><h3>跨关键词竞品矩阵</h3>'
+    + '<span class="meta">出现在 2+ 个关键词的域名 · ' + all.length + ' 个 &nbsp;👑 覆盖最广</span></div>'
+    + '<table><thead><tr>'
+    + '<th>域名</th>'
+    + '<th style="text-align:center;cursor:pointer;user-select:none" onclick="sortOverall(\'kwCount\')">覆盖关键词数' + sortArrow('kwCount') + '</th>'
+    + '<th style="text-align:right;cursor:pointer;user-select:none" onclick="sortOverall(\'totalClicks\')">合计流量' + sortArrow('totalClicks') + '</th>'
+    + '<th>出现的关键词（排名）</th>'
+    + '</tr></thead><tbody>';
+
+  all.forEach(function(d) {
+    var crown = d.kwCount === maxKwCount ? ' 👑' : '';
+    var tags = Object.keys(d.kwData).map(function(kw) {
+      return '<span style="display:inline-block;background:#eef0ff;color:#4f6ef7;padding:2px 7px;border-radius:4px;font-size:11px;margin:2px">'
+        + esc(kw) + ' <b>#' + d.kwData[kw] + '</b></span>';
+    }).join('');
+    html += '<tr>'
+      + '<td class="domain"><a href="https://' + esc(d.domain) + '" target="_blank">' + esc(d.domain) + '</a>' + crown + '</td>'
+      + '<td style="text-align:center;font-weight:700;font-size:18px;color:#4f6ef7">' + d.kwCount + '</td>'
+      + '<td style="text-align:right;font-weight:600">' + fmtNum(d.totalClicks) + '</td>'
+      + '<td>' + tags + '</td></tr>';
+  });
+  html += '</tbody></table></div>';
+
+  // 追加市场需求总览（复用已有渲染，但嵌入整体视图时加间距）
+  var mktHtml = renderMarketOverviewPanel();
+  if (mktHtml) {
+    html += '<div style="margin-top:16px">' + mktHtml + '</div>';
+  }
+
+  return html;
+}
+
+function sortOverall(col) {
+  overallSort.dir = (overallSort.col === col) ? overallSort.dir * -1 : -1;
+  overallSort.col = col;
+  var panel = document.getElementById('panel-overall');
+  if (!panel) return;
+  panel.innerHTML = renderOverallPanel();
+  var btn = document.getElementById('overall-analysis-btn');
+  if (btn) btn.addEventListener('click', generateOverallSummary);
+  if (summaries['__overall__']) {
+    var el = document.getElementById('ai-overall');
+    if (el) { el.className = 'ai-body'; el.textContent = summaries['__overall__']; }
+  }
+}
+
+async function generateSummary(kw) {
+  var idx = KEYWORDS.indexOf(kw);
+  var el = document.getElementById('ai-' + idx);
+  el.className = 'ai-body loading';
+  el.textContent = '正在分析中，请稍候…';
+
+  var all = (allData[kw] || []).slice().sort(function(a,b){ return (a.rank||0)-(b.rank||0); });
+
+  function row(r) {
+    var n = parseFloat(r.change);
+    var chg = isNaN(n) ? '--' : (n > 0 ? '+' : '') + n.toFixed(1) + '%';
+    return '#' + r.rank + ' ' + r.domain + '  流量:' + fmtNum(Number(r.clicks)) + '  变化:' + chg;
+  }
+
+  // 按流量排名 Top10
+  var byTraffic = all.slice(0, 10).map(row).join('\n');
+
+  // 增长最快 Top5（只取有正增长的）
+  var growing = all.slice()
+    .filter(function(r){ return parseFloat(r.change) > 0; })
+    .sort(function(a,b){ return parseFloat(b.change) - parseFloat(a.change); })
+    .slice(0, 5).map(row).join('\n') || '无正增长数据';
+
+  // 下滑最多 Top5
+  var declining = all.slice()
+    .filter(function(r){ return parseFloat(r.change) < 0; })
+    .sort(function(a,b){ return parseFloat(a.change) - parseFloat(b.change); })
+    .slice(0, 5).map(row).join('\n') || '无下滑数据';
+
+  // 拼接市场需求数据（完整新兴词列表）
+  var mkt = marketData[kw];
+  var mktBlock = '';
+  if (mkt && mkt.thisMonthVolume != null) {
+    var mp2 = getMonthPair(mkt.month);
+    var volChg = parseFloat(mkt.volumeChangePct);
+    mktBlock = '\n\n=== 市场需求数据（SimilarWeb ' + mp2.thisLabel + '）===\n'
+      + '搜索量：' + fmtNum(mkt.lastMonthVolume) + '（' + mp2.lastLabel + '）→ '
+      + fmtNum(mkt.thisMonthVolume) + '（' + mp2.thisLabel + '），环比 '
+      + (isNaN(volChg) ? '—' : (volChg > 0 ? '+' : '') + volChg.toFixed(1) + '%') + '\n'
+      + '新兴关键词：' + (mkt.emergingCount || 0) + ' 个；下滑关键词：' + (mkt.decliningCount || 0) + ' 个\n';
+    if (mkt.top5Countries && mkt.top5Countries.length) {
+      mktBlock += '主要流量来源：' + mkt.top5Countries.slice(0, 3).map(function(c){
+        return c.country + ' ' + c.thisMonth;
+      }).join('、') + '\n';
+    }
+    if (mkt.emergingKeywords && mkt.emergingKeywords.length) {
+      mktBlock += '\n新兴关键词完整列表（按搜索量排序）：\n'
+        + mkt.emergingKeywords.map(function(k, i){
+          return '  ' + (i+1) + '. ' + k.keyword
+            + '  ' + (k.lastPeriod||'N/A') + '→' + (k.thisPeriod||'N/A')
+            + '  ' + (k.change||'');
+        }).join('\n') + '\n';
+    }
+    if (mkt.mainKeywords && mkt.mainKeywords.length) {
+      mktBlock += '\n主搜索词 Top10（搜索量+趋势）：\n'
+        + mkt.mainKeywords.slice(0, 10).map(function(k, i){
+          return '  ' + (i+1) + '. ' + k.keyword
+            + '  ' + (k.thisPeriod||'') + (k.change ? '  ' + k.change : '');
+        }).join('\n') + '\n';
+    }
+  }
+
+  var fullPrompt = '你是一位 SEO 竞品分析专家，帮 Lynote（一款 AI 笔记工具）分析关键词「' + kw + '」的市场机会。\n\n'
+    + '=== SERP 竞品数据（May 2026 全球）===\n'
+    + '【流量最强 Top10（按排名）】\n' + byTraffic
+    + '\n\n【增长最快 Top5】\n' + growing
+    + '\n\n【下滑最多 Top5】\n' + declining
+    + mktBlock
+    + '\n\n请用中文分析（300字以内，每条要具体，不要泛泛而谈）：\n'
+    + '1. **竞争格局**：谁是当前最强竞品？市场集中还是分散？有没有在快速追赶的挑战者？\n'
+    + '2. **机会窗口**：哪些竞品在明显下滑、留下流量缺口？Lynote 有没有机会切入？\n'
+    + '3. **子需求爆发点**：从新兴关键词列表中，识别出正在爆发的细分场景（如特定格式、特定平台、特定尺寸/规格、语言变体等）。哪2-3个子需求体量大且增速快，值得 Lynote 优先布局？\n'
+    + '4. **行动建议**：给 Lynote 1条最具体可落地的建议（针对哪个细分词、做什么内容/功能、预期效果）。';
+
+  try {
+    var res = await fetch('/api/summary', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ keyword: kw, fullPrompt: fullPrompt })
+    });
+    var json = await res.json();
+    if (json.error) throw new Error(json.error);
+    summaries[kw] = json.summary;
+    el.className = 'ai-body';
+    el.textContent = json.summary;
+  } catch(e) {
+    el.className = 'ai-body loading';
+    el.textContent = '生成失败：' + e.message;
+  }
+}
+
+// 点击新兴/下滑数字，弹出关键词列表浮窗
+function showKwPopup(kw, type, evt) {
+  var mkt = marketData[kw];
+  if (!mkt) return;
+  var list = type === 'emerging' ? mkt.emergingKeywords : mkt.decliningKeywords;
+  var mp = getMonthPair(mkt.month);
+  var label = type === 'emerging' ? '🌱 新兴关键词' : '📉 下滑关键词';
+  document.getElementById('kwPopupTitle').textContent = label + ' — ' + kw + ' (' + (list ? list.length : 0) + ')';
+  var listEl = document.getElementById('kwPopupList');
+  if (!list || !list.length) {
+    listEl.innerHTML = '<div style="color:#aab;font-size:12px;padding:4px 0">暂无详细数据</div>';
+  } else {
+    listEl.innerHTML = '<table><thead><tr>'
+      + '<th style="text-align:left;color:#aaa;font-weight:500">关键词</th>'
+      + '<th style="text-align:right;color:#aaa;font-weight:500">上期</th>'
+      + '<th style="text-align:right;color:#aaa;font-weight:500">本期</th>'
+      + '<th style="text-align:right;color:#aaa;font-weight:500">变化</th>'
+      + '</tr></thead><tbody>'
+      + list.map(function(item) {
+          var cv = fmtSignedChange(item.change, item.lastPeriod, item.thisPeriod);
+          return '<tr>'
+            + '<td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(item.keyword) + changeBadge(item.change, item.lastPeriod, item.thisPeriod) + '</td>'
+            + '<td style="text-align:right;color:#999">' + esc(item.lastPeriod || '—') + '</td>'
+            + '<td style="text-align:right;font-weight:600">' + esc(item.thisPeriod || '—') + '</td>'
+            + '<td class="change ' + cv.cls + '" style="text-align:right">' + cv.text + '</td>'
+            + '</tr>';
+        }).join('')
+      + '</tbody></table>';
+  }
+  var popup = document.getElementById('kwPopup');
+  popup.style.display = 'block';
+  var rect = evt.target.getBoundingClientRect();
+  // position:fixed 用视口坐标，不加 scrollY/scrollX
+  var top = rect.bottom + 6;
+  var left = rect.left;
+  if (left + 410 > window.innerWidth) left = window.innerWidth - 415;
+  if (rect.bottom + 440 > window.innerHeight) top = rect.top - 430;
+  popup.style.top = Math.max(8, top) + 'px';
+  popup.style.left = Math.max(8, left) + 'px';
+}
+function closeKwPopup() { document.getElementById('kwPopup').style.display = 'none'; }
+document.addEventListener('click', function(e) {
+  var trigger = e.target.closest('.kw-popup-trigger');
+  if (trigger) {
+    showKwPopup(trigger.dataset.kw, trigger.dataset.type, e);
+    return;
+  }
+  var popup = document.getElementById('kwPopup');
+  if (popup && popup.style.display !== 'none' && !popup.contains(e.target)) {
+    closeKwPopup();
+  }
+});
+
+function switchTab(kw) {
+  activeTab = kw;
+  document.querySelectorAll('.tab').forEach(function(b) {
+    var active = (b.dataset.special === 'overall' && kw === '__overall__')
+      || (b.dataset.special === 'pricing' && kw === '__pricing__')
+      || (b.dataset.special === 'ranking' && kw === '__ranking__')
+      || (b.dataset.special === 'cp' && kw === '__cp__')
+      || (b.dataset.idx !== undefined && KEYWORDS[+b.dataset.idx] === kw);
+    b.classList.toggle('active', active);
+  });
+  document.querySelectorAll('.panel').forEach(function(p) {
+    var active = (p.id === 'panel-overall' && kw === '__overall__')
+      || (p.id === 'panel-pricing' && kw === '__pricing__')
+      || (p.id === 'panel-ranking' && kw === '__ranking__')
+      || (p.id === 'panel-cp' && kw === '__cp__')
+      || (p.id !== 'panel-overall' && p.id !== 'panel-pricing' && p.id !== 'panel-ranking' && p.id !== 'panel-cp' && KEYWORDS[+p.id.replace('panel-', '')] === kw);
+    p.classList.toggle('active', active);
+  });
+}
+
+// ── 市场总览面板 ────────────────────────────────────────────────────
+function renderMarketOverviewPanel() {
+  var hasData = KEYWORDS.some(function(kw) { return marketData[kw]; });
+  if (!hasData) return '<div class="table-card"><div class="empty">暂无市场数据，请先载入</div></div>';
+
+  var maxVol = KEYWORDS.reduce(function(m, kw) {
+    var d = marketData[kw];
+    return d ? Math.max(m, d.thisMonthVolume || 0) : m;
+  }, 0);
+
+  // 用第一个有数据的关键词推算月份标签
+  var firstD = KEYWORDS.map(function(k){ return marketData[k]; }).filter(Boolean)[0];
+  var mp = getMonthPair(firstD ? firstD.month : '');
+
+  var html = '<div class="table-card"><div class="table-header"><h3>市场搜索量总览</h3>'
+    + '<span class="meta">全球 · 数据月份 ' + esc(mp.dataMonthStr) + '，环比对比 ' + esc(mp.lastLabel) + '</span></div>'
+    + '<table class="mkt-overview-table"><thead><tr>'
+    + '<th>关键词</th>'
+    + '<th style="text-align:right">上月搜索量<br><span style="font-weight:400;color:#bbb">' + esc(mp.lastLabel) + '</span></th>'
+    + '<th style="text-align:right">本月搜索量<br><span style="font-weight:400;color:#bbb">' + esc(mp.thisLabel) + '</span></th>'
+    + '<th style="text-align:right">环比</th>'
+    + '<th>趋势</th><th style="text-align:center">新兴</th><th style="text-align:center">下滑</th>'
+    + '</tr></thead><tbody>';
+
+  KEYWORDS.forEach(function(kw) {
+    var d = marketData[kw];
+    if (!d) { html += '<tr><td><b>' + esc(kw) + '</b></td><td colspan="6" style="color:#aab">暂无数据</td></tr>'; return; }
+    var chg = fmtChange(d.volumeChangePct);
+    var pct = maxVol > 0 ? Math.round((d.thisMonthVolume || 0) / maxVol * 100) : 0;
+    html += '<tr>'
+      + '<td><b>' + esc(kw) + '</b></td>'
+      + '<td style="text-align:right">' + fmtNum(d.lastMonthVolume) + '</td>'
+      + '<td style="text-align:right;font-weight:700">' + fmtNum(d.thisMonthVolume) + '</td>'
+      + '<td class="change ' + chg.cls + '" style="text-align:right">' + chg.text + '</td>'
+      + '<td><div class="trend-bar"><div class="trend-fill" style="width:' + pct + '%"></div></div></td>'
+      + '<td style="text-align:center"><span class="kw-popup-trigger" data-kw="' + esc(kw) + '" data-type="emerging" style="color:#0d47a1;font-weight:700;cursor:pointer;text-decoration:underline dotted" title="点击查看新兴关键词">' + (d.emergingCount != null ? d.emergingCount : '—') + '</span></td>'
+      + '<td style="text-align:center"><span class="kw-popup-trigger" data-kw="' + esc(kw) + '" data-type="declining" style="color:#880e4f;font-weight:700;cursor:pointer;text-decoration:underline dotted" title="点击查看下滑关键词">' + (d.decliningCount != null ? d.decliningCount : '—') + '</span></td>'
+      + '</tr>';
+  });
+  html += '</tbody></table></div>';
+  return html;
+}
+
+// ── 单关键词市场分析区块 ────────────────────────────────────────────
+function renderKeywordMarketSection(kw) {
+  var d = marketData[kw];
+  if (!d || d.thisMonthVolume == null) return '';
+
+  var mp  = getMonthPair(d.month);
+  var chg = fmtChange(d.volumeChangePct);
+
+  // 搜索量卡片
+  var html = '<div class="mkt-section">'
+    + '<div class="mkt-section-title">🔍 市场需求分析 <span class="mkt-badge">SimilarWeb</span>'
+    + '<span style="font-size:12px;font-weight:400;color:#888;margin-left:8px">数据月份：' + esc(mp.thisLabel) + '，环比：' + esc(mp.lastLabel) + '</span></div>'
+    + '<div class="vol-row">'
+    + '<div class="vol-card"><div class="vol-label">上月搜索量 <span style="color:#bbb">(' + esc(mp.lastLabel) + ')</span></div><div class="vol-num">' + fmtNum(d.lastMonthVolume) + '</div></div>'
+    + '<div class="vol-arrow">→</div>'
+    + '<div class="vol-card"><div class="vol-label">本月搜索量 <span style="color:#bbb">(' + esc(mp.thisLabel) + ')</span></div><div class="vol-num">' + fmtNum(d.thisMonthVolume) + '</div></div>'
+    + '<div class="vol-change ' + chg.cls + '">' + chg.text + '</div>'
+    + '</div>';
+
+  // 前5国家 + 新兴/下滑摘要
+  html += '<div class="mkt-grid">';
+
+  // 前5国家
+  html += '<div class="mkt-sub"><h4>前5国家流量</h4>';
+  if (d.top5Countries && d.top5Countries.length) {
+    html += '<table class="mkt-kw-table"><thead><tr>'
+      + '<th>国家</th>'
+      + '<th style="text-align:right">上月 (' + esc(mp.lastLabel) + ')</th>'
+      + '<th style="text-align:right">本月 (' + esc(mp.thisLabel) + ')</th>'
+      + '<th style="text-align:right">环比</th></tr></thead><tbody>';
+    d.top5Countries.forEach(function(c) {
+      var cc = fmtSignedChange(c.change, c.lastMonth, c.thisMonth);
+      html += '<tr><td>' + esc(c.country) + '</td>'
+        + '<td style="text-align:right;color:#888">' + esc(c.lastMonth) + '</td>'
+        + '<td style="text-align:right;font-weight:600">' + esc(c.thisMonth) + '</td>'
+        + '<td class="change ' + cc.cls + '" style="text-align:right;font-size:12px">' + cc.text + '</td></tr>';
+    });
+    html += '</tbody></table>';
+  } else { html += '<div style="color:#aab;font-size:12px">暂无数据</div>'; }
+  html += '</div>';
+
+  // 新兴/下滑概况
+  html += '<div class="mkt-sub"><h4>关键词趋势摘要</h4>';
+  html += '<div class="mkt-stat-row">';
+  html += '<div class="mkt-stat emerging"><div class="stat-num">' + (d.emergingCount != null ? d.emergingCount : '—') + '</div><div class="stat-lbl">新兴关键词</div></div>';
+  html += '<div class="mkt-stat declining"><div class="stat-num">' + (d.decliningCount != null ? d.decliningCount : '—') + '</div><div class="stat-lbl">下滑关键词</div></div>';
+  html += '</div></div>';
+  html += '</div>'; // .mkt-grid
+
+  // 新兴/下滑关键词列表
+  if ((d.emergingKeywords && d.emergingKeywords.length) || (d.decliningKeywords && d.decliningKeywords.length)) {
+    html += '<div class="mkt-grid">';
+    ['emerging', 'declining'].forEach(function(type) {
+      var list = type === 'emerging' ? d.emergingKeywords : d.decliningKeywords;
+      var label = type === 'emerging' ? '🌱 新兴关键词' : '📉 下滑关键词';
+      html += '<div class="mkt-sub"><h4>' + label + ' (' + (list ? list.length : 0) + ')</h4>';
+      if (list && list.length) {
+        html += '<table class="mkt-kw-table"><thead><tr>'
+          + '<th>关键词</th>'
+          + '<th style="text-align:right">上期 (' + esc(mp.lastLabel) + ')</th>'
+          + '<th style="text-align:right">本期 (' + esc(mp.thisLabel) + ')</th>'
+          + '<th style="text-align:right">变化</th></tr></thead><tbody>';
+        list.slice(0, 15).forEach(function(item) {
+          var cv = fmtSignedChange(item.change, item.lastPeriod, item.thisPeriod);
+          html += '<tr><td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(item.keyword) + changeBadge(item.change, item.lastPeriod, item.thisPeriod) + '</td>'
+            + '<td style="text-align:right;color:#888">' + esc(item.lastPeriod || '—') + '</td>'
+            + '<td style="text-align:right;font-weight:600">' + esc(item.thisPeriod || '—') + '</td>'
+            + '<td class="change ' + cv.cls + '" style="text-align:right;font-size:12px">' + cv.text + '</td></tr>';
+        });
+        html += '</tbody></table>';
+      } else { html += '<div style="color:#aab;font-size:12px">暂无数据</div>'; }
+      html += '</div>';
+    });
+    html += '</div>';
+  }
+
+  // 主关键词列表（全部）
+  if (d.mainKeywords && d.mainKeywords.length) {
+    html += '<div class="mkt-sub" style="margin-top:0"><h4>主关键词列表（共 ' + d.mainKeywords.length + ' 条）</h4>';
+    html += '<table class="mkt-kw-table"><thead><tr>'
+      + '<th>#</th><th>关键词</th>'
+      + '<th style="text-align:right">上期 (' + esc(mp.lastLabel) + ')</th>'
+      + '<th style="text-align:right">本期 (' + esc(mp.thisLabel) + ')</th>'
+      + '<th style="text-align:right">变化</th></tr></thead><tbody>';
+    d.mainKeywords.forEach(function(item, i) {
+      var cv = fmtSignedChange(item.change, item.lastPeriod, item.thisPeriod);
+      html += '<tr><td style="color:#aab;width:28px">' + (i+1) + '</td>'
+        + '<td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600">' + esc(item.keyword) + changeBadge(item.change, item.lastPeriod, item.thisPeriod) + '</td>'
+        + '<td style="text-align:right;color:#888">' + esc(item.lastPeriod || '—') + '</td>'
+        + '<td style="text-align:right;font-weight:700">' + esc(item.thisPeriod || '—') + '</td>'
+        + '<td class="change ' + cv.cls + '" style="text-align:right;font-size:12px">' + cv.text + '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+  }
+
+  html += '</div>'; // .mkt-section
+  return html;
+}
+
+function injectCachedSummaries() {
+  KEYWORDS.forEach(function(kw, i) {
+    if (summaries[kw]) {
+      var el = document.getElementById('ai-' + i);
+      if (el) { el.className = 'ai-body'; el.textContent = summaries[kw]; }
+    }
+  });
+  if (summaries['__overall__']) {
+    var el = document.getElementById('ai-overall');
+    if (el) { el.className = 'ai-body'; el.textContent = summaries['__overall__']; }
+  }
+}
+
+async function generateAllSummaries() {
+  var btn = document.getElementById('allSummaryBtn');
+  btn.disabled = true; btn.textContent = '生成中…';
+  try {
+    await Promise.all(KEYWORDS.map(function(kw) { return generateSummary(kw); }));
+  } finally {
+    btn.disabled = false; btn.textContent = '⚡ 全部生成';
+  }
+}
+
+async function generateOverallSummary() {
+  var el = document.getElementById('ai-overall');
+  el.className = 'ai-body loading';
+  el.textContent = '正在分析整体竞争格局，请稍候（约15秒）…';
+
+  // 1. 每个关键词 top5 详情
+  var kwSections = KEYWORDS.map(function(kw) {
+    var top5 = (allData[kw] || []).slice().sort(function(a,b){ return (a.rank||0)-(b.rank||0); }).slice(0,5);
+    var rows = top5.map(function(r) {
+      var n = parseFloat(r.change);
+      var chg = isNaN(n) ? '--' : (n > 0 ? '+' : '') + n.toFixed(1) + '%';
+      return '  #' + r.rank + ' ' + r.domain + '  流量:' + fmtNum(Number(r.clicks)) + '  变化:' + chg;
+    }).join('\n');
+    return '【' + kw + '】\n' + rows;
+  }).join('\n\n');
+
+  // 2. 跨关键词竞品矩阵（覆盖3个以上）
+  var domainMap = {};
+  KEYWORDS.forEach(function(kw) {
+    (allData[kw] || []).forEach(function(r) {
+      if (!r.domain) return;
+      if (!domainMap[r.domain]) domainMap[r.domain] = { kwData: {}, totalClicks: 0 };
+      domainMap[r.domain].kwData[kw] = r.rank;
+      domainMap[r.domain].totalClicks += (Number(r.clicks) || 0);
+    });
+  });
+  var multiKw = Object.keys(domainMap)
+    .map(function(d) { return { domain: d, kwCount: Object.keys(domainMap[d].kwData).length, totalClicks: domainMap[d].totalClicks, kwData: domainMap[d].kwData }; })
+    .filter(function(d) { return d.kwCount >= 3; })
+    .sort(function(a, b) { return b.kwCount - a.kwCount || b.totalClicks - a.totalClicks; })
+    .slice(0, 15);
+
+  var matrixText = multiKw.map(function(d) {
+    var kws = Object.keys(d.kwData).map(function(kw) { return kw + '(#' + d.kwData[kw] + ')'; }).join(', ');
+    return d.domain + '  覆盖' + d.kwCount + '个关键词  合计流量:' + fmtNum(d.totalClicks) + '\n    → ' + kws;
+  }).join('\n');
+
+  // 3. 各关键词市场需求摘要（含完整新兴/下滑词列表）
+  var firstMkt = KEYWORDS.map(function(k){ return marketData[k]; }).filter(Boolean)[0];
+  var globalMp = getMonthPair(firstMkt ? firstMkt.month : '');
+  var marketSummary = KEYWORDS.map(function(kw) {
+    var mkt = marketData[kw];
+    if (!mkt || mkt.thisMonthVolume == null) return '【' + kw + '】 无市场数据';
+    var chg = parseFloat(mkt.volumeChangePct);
+    var line = '【' + kw + '】 搜索量 ' + fmtNum(mkt.thisMonthVolume)
+      + '（环比 ' + (isNaN(chg) ? '—' : (chg > 0 ? '+' : '') + chg.toFixed(1) + '%') + '）'
+      + '  新兴词数:' + (mkt.emergingCount || 0) + '  下滑词数:' + (mkt.decliningCount || 0);
+    if (mkt.emergingKeywords && mkt.emergingKeywords.length) {
+      line += '\n  新兴关键词（增长机会）：\n' + mkt.emergingKeywords.map(function(k){
+        return '    · ' + k.keyword + '  ' + (k.lastPeriod||'') + '→' + (k.thisPeriod||'') + '  ' + (k.change||'');
+      }).join('\n');
+    }
+    if (mkt.decliningKeywords && mkt.decliningKeywords.length) {
+      line += '\n  下滑关键词：' + mkt.decliningKeywords.slice(0, 8).map(function(k){ return k.keyword; }).join('、');
+    }
+    return line;
+  }).join('\n\n');
+
+  // 4. 各赛道竞品增长/下滑态势（筛出明显变化者）
+  var competitorTrends = KEYWORDS.map(function(kw) {
+    var rows = (allData[kw] || []).slice().sort(function(a,b){ return (a.rank||0)-(b.rank||0); }).slice(0,10);
+    var growing = rows.filter(function(r){ return parseFloat(r.change) > 5; })
+      .map(function(r){ return r.domain + '(+' + parseFloat(r.change).toFixed(1) + '%)'; });
+    var declining = rows.filter(function(r){ return parseFloat(r.change) < -5; })
+      .map(function(r){ return r.domain + '(' + parseFloat(r.change).toFixed(1) + '%)'; });
+    var parts = [];
+    if (growing.length) parts.push('增长：' + growing.join('、'));
+    if (declining.length) parts.push('下滑：' + declining.join('、'));
+    return parts.length ? '【' + kw + '】 ' + parts.join('  ') : null;
+  }).filter(Boolean).join('\n');
+
+  var fullPrompt = '你是一位资深 SEO 竞品分析专家，帮 Lynote（一款 AI 笔记工具）做全面竞争格局分析。\n\n'
+    + '=== 一、市场需求与新兴关键词（SimilarWeb ' + globalMp.thisLabel + '，环比 ' + globalMp.lastLabel + '）===\n'
+    + marketSummary + '\n\n'
+    + '=== 二、跨赛道强竞品矩阵（覆盖3个以上功能赛道）===\n' + matrixText + '\n\n'
+    + '=== 三、各赛道竞品增长/下滑动态 ===\n' + (competitorTrends || '（无数据）') + '\n\n'
+    + '=== 四、各功能赛道 Top5 竞品详情 ===\n' + kwSections + '\n\n'
+    + '请用中文输出以下结构的分析报告（每节要具体，引用真实数据，不要泛泛而谈）：\n\n'
+    + '## 子需求爆发点（最重要）\n'
+    + '从所有新兴关键词中，识别出正在集中爆发的细分方向（如：AI图像检测、尺寸特定压缩、特定语言识别等）。'
+    + '对每个爆发方向：说明涉及哪个赛道、代表词是哪些、体量+增速如何、目前竞品布局是否完善、Lynote 有无切入机会。\n\n'
+    + '## 值得重点关注的竞品\n'
+    + '从所有竞品中，筛选3-4个需要 Lynote 重点追踪的竞品，每个说明：①为何值得关注（增速/多赛道覆盖/新方向）②对 Lynote 的具体威胁 ③建议如何应对。\n\n'
+    + '## 各赛道机会窗口\n'
+    + '对每个关键词赛道，一句话指出：最强对手 + 是否有下滑竞品留下缺口 + 新兴词里 Lynote 的最佳切入点。\n\n'
+    + '## 战略建议（Top 3）\n'
+    + '结合子需求爆发点和竞品动态，给 Lynote 3条优先级排序的行动建议，每条格式：【针对词】→【具体动作】→【预期收益】。';
+
+  try {
+    var res = await fetch('/api/summary', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ keyword: '__overall__', fullPrompt: fullPrompt })
+    });
+    var json = await res.json();
+    if (json.error) throw new Error(json.error);
+    summaries['__overall__'] = json.summary;
+    el.className = 'ai-body';
+    el.textContent = json.summary;
+  } catch(e) {
+    el.className = 'ai-body loading';
+    el.textContent = '生成失败：' + e.message;
+  }
+}
+
+function openCopyModal(kw) {
+  // 先显示弹窗，再填充内容，这样即使数据处理出错也能看到弹窗
+  document.getElementById('copyModal').style.display = 'flex';
+  const ta = document.getElementById('promptText');
+  try {
+    const records = (allData[kw] || []).slice().sort(function(a,b){ return (a.rank||0)-(b.rank||0); }).slice(0,30);
+    const month = (records[0] && records[0].month) || '';
+    const lines = ['你是一位 SEO 竞品分析专家。以下是关键词「' + kw + '」在 SimilarWeb 的 SERP 竞品数据（' + month + '）：', ''];
+    records.forEach(function(r) {
+      const n = parseFloat(r.change);
+      const chg = isNaN(n) ? '--' : (n > 0 ? '+' : '') + n.toFixed(1) + '%';
+      lines.push((r.rank||'?') + '. ' + r.domain + '  月流量:' + fmtNum(r.clicks) + '  变化:' + chg + '  URL:' + r.topUrl);
+    });
+    lines.push('', '请用中文分析（300字以内）：', '1. 谁是当前流量最强的竞品？', '2. 哪些网站在快速增长（潜在威胁）？', '3. 哪些网站在明显下滑（机会窗口）？', '4. 对 Lynote 有什么竞争启示？');
+    ta.value = lines.join('\n');
+  } catch(e) {
+    ta.value = '数据整理出错：' + e.message + '\n\n请先点击「载入数据」后再试。';
+  }
+  ta.focus(); ta.select();
+}
+
+document.getElementById('doCopyBtn').addEventListener('click', function() {
+  const ta = document.getElementById('promptText');
+  ta.select();
+  document.execCommand('copy');
+  this.textContent = '✅ 已复制！';
+  const self = this;
+  setTimeout(function() { self.textContent = '一键复制'; }, 2000);
+});
+
+document.getElementById('copyModal').addEventListener('click', function(e) {
+  if (e.target === this) this.style.display = 'none';
+});
+
+// ── 竞品定价面板 ────────────────────────────────────────────────────
+var pricingKwFilter = null; // null = 全部
+
+function setPricingFilter(kw) {
+  pricingKwFilter = (pricingKwFilter === kw) ? null : kw;
+  var panel = document.getElementById('panel-pricing');
+  if (panel) panel.innerHTML = renderPricingPanel();
+}
+
+function renderPricingPanel() {
+  if (!pricingData.length) {
+    return '<div class="table-card"><div class="empty">暂无定价数据，请先运行 <code>node scrape-pricing.js</code> 重新抓取</div></div>';
+  }
+
+  // domain → keywords 映射
+  var domainKws = {};
+  KEYWORDS.forEach(function(kw) {
+    (allData[kw] || []).forEach(function(r) {
+      if (!r.domain) return;
+      if (!domainKws[r.domain]) domainKws[r.domain] = [];
+      if (!domainKws[r.domain].includes(kw)) domainKws[r.domain].push(kw);
+    });
+  });
+
+  var withPrice = pricingData.filter(function(r) { return r.overview || r.individualMonthly; });
+  var changed   = pricingData.filter(function(r) { return r.priceChange; });
+
+  var filtered = pricingKwFilter
+    ? withPrice.filter(function(r) { return (domainKws[r.domain] || []).includes(pricingKwFilter); })
+    : withPrice;
+
+  filtered = filtered.slice().sort(function(a, b) {
+    if (!!a.priceChange !== !!b.priceChange) return a.priceChange ? -1 : 1;
+    var an = parseFloat((a.minPrice || '').replace(/[^0-9.]/g, '')) || Infinity;
+    var bn = parseFloat((b.minPrice || '').replace(/[^0-9.]/g, '')) || Infinity;
+    return an - bn;
+  });
+
+  var html = '';
+
+  // ── 变动提醒横幅 ──
+  if (changed.length) {
+    var shownChanged = pricingKwFilter
+      ? changed.filter(function(r) { return (domainKws[r.domain] || []).includes(pricingKwFilter); })
+      : changed;
+    if (shownChanged.length) {
+      html += '<div class="price-alert">'
+        + '<div class="price-alert-icon">⚠️</div>'
+        + '<div class="price-alert-body">'
+        + '<div class="price-alert-title">发现 ' + shownChanged.length + ' 个竞品价格有变动</div>'
+        + shownChanged.map(function(r) { return '<b>' + esc(r.domain) + '</b>：' + esc(r.priceChange); }).join('<br>')
+        + '</div></div>';
+    }
+  }
+
+  // ── 统计栏 ──
+  html += '<div style="display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap">'
+    + '<div class="vol-card"><div class="vol-label">有定价数据</div><div class="vol-num" style="font-size:20px">' + withPrice.length + '</div></div>'
+    + '<div class="vol-card"><div class="vol-label">价格有变动</div><div class="vol-num" style="font-size:20px;color:' + (changed.length ? '#e65100' : '#aab') + '">' + changed.length + '</div></div>'
+    + '<div class="vol-card"><div class="vol-label">无定价页</div><div class="vol-num" style="font-size:20px;color:#aab">' + (pricingData.length - withPrice.length) + '</div></div>'
+    + '</div>';
+
+  // ── 关键词筛选 ──
+  html += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;align-items:center">'
+    + '<span style="font-size:12px;color:#888;white-space:nowrap;margin-right:4px">按关键词筛选：</span>'
+    + '<button onclick="setPricingFilter(null)" style="padding:5px 12px;border-radius:16px;border:1px solid '
+    + (!pricingKwFilter ? '#4f6ef7' : '#dde1ea') + ';background:' + (!pricingKwFilter ? '#4f6ef7' : '#fff')
+    + ';color:' + (!pricingKwFilter ? '#fff' : '#555') + ';font-size:12px;cursor:pointer">全部 (' + withPrice.length + ')</button>';
+  KEYWORDS.forEach(function(kw) {
+    var cnt = withPrice.filter(function(r) { return (domainKws[r.domain] || []).includes(kw); }).length;
+    if (!cnt) return;
+    var active = pricingKwFilter === kw;
+    html += '<button onclick="setPricingFilter(\'' + esc(kw) + '\')" style="padding:5px 12px;border-radius:16px;border:1px solid '
+      + (active ? '#4f6ef7' : '#dde1ea') + ';background:' + (active ? '#4f6ef7' : '#fff')
+      + ';color:' + (active ? '#fff' : '#555') + ';font-size:12px;cursor:pointer">'
+      + esc(kw) + ' (' + cnt + ')</button>';
+  });
+  html += '</div>';
+
+  if (!filtered.length) {
+    return html + '<div class="table-card"><div class="empty">该关键词下暂无定价数据</div></div>';
+  }
+
+  // ── 卡片列表 ──
+  html += '<div style="display:flex;flex-direction:column;gap:10px">';
+
+  // 解析价格字符串 → [{name, price}]
+  function parsePriceStr(str) {
+    if (!str) return [];
+    return str.split(' | ').map(function(seg) {
+      var m = seg.trim().match(/^(.*?)\s*([\$€£¥][\d.,]+)$/);
+      return m ? { name: m[1].trim(), price: m[2] } : { name: seg.trim(), price: '' };
+    }).filter(function(p) { return p.name || p.price; });
+  }
+
+  filtered.forEach(function(r) {
+    var monthly = parsePriceStr(r.individualMonthly);
+    var yearly  = parsePriceStr(r.individualYearly);
+    var maxLen  = Math.max(monthly.length, yearly.length);
+
+    // 关键词标签
+    var kwTags = (domainKws[r.domain] || []).map(function(kw) {
+      var active = pricingKwFilter === kw;
+      return '<span style="background:' + (active ? '#4f6ef7' : '#eef0ff') + ';color:' + (active ? '#fff' : '#4f6ef7')
+        + ';padding:1px 8px;border-radius:4px;font-size:11px">' + esc(kw) + '</span>';
+    }).join(' ');
+
+    // 变动角标
+    var changeBadge = r.priceChange
+      ? '<span class="change-tag" title="' + esc(r.priceChange) + '" style="margin-left:6px;font-size:11px">'
+        + esc(r.priceChange.length > 50 ? r.priceChange.slice(0, 50) + '…' : r.priceChange) + '</span>'
+      : '';
+
+    var cardBg = r.priceChange ? '#fffbee' : '#fff';
+
+    html += '<div style="background:' + cardBg + ';border:1px solid #e8eaf0;border-radius:10px;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.04)">';
+
+    // 卡片头部：域名 + 关键词 + 变动角标 + 定价页链接
+    function fmtDate(ts) {
+      if (!ts) return '—';
+      var d = new Date(Number(ts));
+      return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    }
+
+    html += '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">'
+      + '<a href="' + esc(r.pricingUrl || 'https://'+r.domain) + '" target="_blank" '
+      + 'style="font-weight:700;font-size:14px;color:#1a1a2e;text-decoration:none">' + esc(r.domain) + '</a>'
+      + kwTags + changeBadge
+      + '</div>'
+      + '<div style="font-size:11px;color:#aab;margin-bottom:10px">'
+      + '本次抓取：<span style="color:#666">' + fmtDate(r.scrapeDate) + '</span>'
+      + '&nbsp;&nbsp;上次抓取：<span style="color:#666">' + fmtDate(r.lastScrapeDate) + '</span>'
+      + '</div>';
+
+    // 价格小表
+    if (maxLen > 0) {
+      html += '<table style="width:100%;border-collapse:collapse;border-radius:8px;overflow:hidden;margin-bottom:0">'
+        + '<thead><tr>'
+        + '<th style="padding:6px 12px;font-size:11px;font-weight:600;color:#888;text-align:left;background:#f3f4f8;border-bottom:1px solid #eaedf3">套餐</th>'
+        + '<th style="padding:6px 12px;font-size:11px;font-weight:600;color:#0cad5c;text-align:left;background:#f3f4f8;border-bottom:1px solid #eaedf3">月付价格</th>'
+        + '<th style="padding:6px 12px;font-size:11px;font-weight:600;color:#4f6ef7;text-align:left;background:#f3f4f8;border-bottom:1px solid #eaedf3">年付价格（/月）</th>'
+        + '</tr></thead><tbody>';
+      for (var i = 0; i < maxLen; i++) {
+        var mp = monthly[i] || {};
+        var yp = yearly[i]  || {};
+        var planName = mp.name || yp.name || ('套餐' + (i + 1));
+        var isLast = i === maxLen - 1;
+        var rowBorder = isLast ? '' : 'border-bottom:1px solid #f0f2f7';
+        html += '<tr>'
+          + '<td style="padding:7px 12px;font-size:13px;color:#555;' + rowBorder + '">' + esc(planName) + '</td>'
+          + '<td style="padding:7px 12px;font-size:14px;font-weight:700;color:#0cad5c;' + rowBorder + '">' + esc(mp.price || '—') + '</td>'
+          + '<td style="padding:7px 12px;font-size:14px;font-weight:700;color:#4f6ef7;' + rowBorder + '">' + esc(yp.price || '—') + '</td>'
+          + '</tr>';
+      }
+      html += '</tbody></table>';
+    } else {
+      html += '<div style="color:#bbb;font-size:12px;padding:4px 0">价格数据待抓取</div>';
+    }
+
+    // 核心权益
+    if (r.individualFeatures) {
+      var lines = r.individualFeatures.split('\n').filter(Boolean);
+      html += '<div style="margin-top:8px;background:#f8f9fc;border-radius:6px;padding:10px 12px">'
+        + '<div style="font-size:10px;font-weight:700;color:#aab;letter-spacing:.8px;text-transform:uppercase;margin-bottom:6px">核心权益</div>'
+        + lines.map(function(line) {
+            var m = line.match(/^\[(.+?)\]\s*(.+)$/);
+            if (m) return '<div style="font-size:12px;line-height:1.9;margin-bottom:1px">'
+              + '<span style="display:inline-block;background:#eef0ff;color:#4f6ef7;padding:0 6px;border-radius:3px;font-weight:600;font-size:11px;margin-right:6px">'
+              + esc(m[1]) + '</span><span style="color:#444">' + esc(m[2]) + '</span></div>';
+            return '<div style="font-size:12px;color:#555;line-height:1.9">&#10003; ' + esc(line) + '</div>';
+          }).join('')
+        + '</div>';
+    }
+
+    html += '</div>'; // end card
+  });
+
+  html += '</div>'; // end card list
+  return html;
+}
+
+// ══════════════════════════════════════════════════════════════
+// ── 排名分析面板（GSC Excel）────────────────────────────────
+// ══════════════════════════════════════════════════════════════
+var rkCurrent = null, rkPrev = null, rkEffective = null, rkDataCore = null, rkDataAll = null, rkSortStates = {};
+var rkExclusion = { urlPats: [], kwPats: [] };
+var rkViewMode = 'core';
+var RK_AUTO_URL_PATS = ['youtube-downloader','youtube-download','video-downloader','video-download'];
+var RK_AUTO_KW_PATS  = ['youtube download','youtube downloader','descargar video','baixar video','video indir','download youtube video','yt download'];
+var RK_CORE_KWS = ['ai detector','humanize ai','youtube transcript','youtube video summarizer','note ai','compress image','video to text','audio to text'];
+
+function rkColHdr(contentId, arrowId, title, meta) {
+  return '<div class="table-header" onclick="rkToggle(\''+contentId+'\',\''+arrowId+'\')" style="cursor:pointer;user-select:none;display:flex;align-items:center">'
+    + '<h3>'+title+'</h3><span class="meta" style="margin-left:8px">'+meta+'</span>'
+    + '<span id="'+arrowId+'" style="margin-left:auto;color:#aab;font-size:11px;white-space:nowrap">▼ 收起</span></div>';
+}
+function rkFilterBar(minId, dirId, countId) {
+  var iStyle = 'width:70px;border:1px solid #dde1ea;border-radius:5px;padding:3px 7px;font-size:12px;outline:none';
+  var sStyle = 'border:1px solid #dde1ea;border-radius:5px;padding:3px 7px;font-size:12px;outline:none';
+  return '<div style="padding:10px 18px;border-bottom:1px solid #f0f2f7;display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:#fafbff">'
+    + '<label style="font-size:12px;color:#666;display:flex;align-items:center;gap:5px">最小点击<input type="number" id="'+minId+'" min="0" value="0" style="'+iStyle+'" oninput="rkApplyFilter(\''+minId+'\',\''+dirId+'\')"></label>'
+    + '<label style="font-size:12px;color:#666;display:flex;align-items:center;gap:5px">变化方向<select id="'+dirId+'" style="'+sStyle+'" onchange="rkApplyFilter(\''+minId+'\',\''+dirId+'\')">'
+    + '<option value="">全部</option><option value="up">仅增长 ▲</option><option value="dn">仅下滑 ▼</option>'
+    + '</select></label>'
+    + '<span id="'+countId+'" style="font-size:11px;color:#aab"></span></div>';
+}
+function renderRankingPanelHtml() {
+  return '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px">'
+    + '<label class="btn btn-sm btn-outline" style="cursor:pointer" onclick="document.getElementById(\'rankXlsxInput\').click()">⬆ 上传 GSC Excel</label>'
+    + '<input type="file" id="rankXlsxInput" accept=".xlsx,.xls" onchange="rkHandleUpload(this)">'
+    + '<button class="btn btn-sm btn-green" id="rkReportBtn" onclick="rkGenerateReport()">✨ 生成 AI 报告</button>'
+    + '<span style="font-size:11px;color:#888;margin-left:8px" id="rkDateInfo"></span>'
+    + '</div>'
+    + '<div id="rkUploadZoneWrap"><div id="rankUploadZone"'
+    + ' onclick="document.getElementById(\'rankXlsxInput\').click()"'
+    + ' ondragover="event.preventDefault();this.classList.add(\'drag\')"'
+    + ' ondragleave="this.classList.remove(\'drag\')"'
+    + ' ondrop="event.preventDefault();this.classList.remove(\'drag\');rkHandleUpload({files:event.dataTransfer.files})">'
+    + '<div style="font-size:32px;margin-bottom:8px">📊</div>'
+    + '<div>点击或拖拽上传 Google Search Console 导出的 Excel 文件</div>'
+    + '<div style="font-size:11px;margin-top:4px;color:#bbb">.xlsx 格式 · GSC「效果报告」导出</div>'
+    + '</div></div>'
+    + '<div id="rkBody" style="display:none;display:flex;flex-direction:column;gap:14px">'
+    // Tab bar
+    + '<div style="display:flex;gap:4px;background:#f5f7fa;border-radius:10px;padding:4px;border:1px solid #e8eaf0;align-self:flex-start">'
+    + '<button id="rkTabCore" onclick="rkSwitchView(\'core\')" style="border:none;background:#4f6ef7;color:#fff;padding:7px 20px;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;transition:all .15s">🎯 核心业务</button>'
+    + '<button id="rkTabAll"  onclick="rkSwitchView(\'all\')"  style="border:none;background:none;color:#888;padding:7px 20px;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;transition:all .15s">📊 全站总览</button>'
+    + '</div>'
+    + '<div id="rkAutoDetectBadge" style="font-size:12px;color:#888;margin-top:-6px;display:none"></div>'
+    // ⓪ Exclusion settings (collapsed by default)
+    + '<div class="table-card">'
+    + rkColHdr('rkExclContent','rkExclArrow','⚙ 自定义排除规则','已自动检测，展开可修改')
+    + '<div id="rkExclContent" style="padding:14px 18px;display:none">'
+    + '<div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px">'
+    + '<label style="flex:1;min-width:200px;display:flex;flex-direction:column;gap:4px;font-size:12px;color:#555">'
+    + '排除页面 URL <span style="color:#bbb;font-weight:400">（含以下词的页面均排除，逗号分隔）</span>'
+    + '<textarea id="rkExclUrl" rows="2" style="border:1px solid #dde1ea;border-radius:6px;padding:6px 9px;font-size:12px;resize:vertical;outline:none;font-family:monospace" placeholder="例：youtube-download, /blog/"></textarea></label>'
+    + '<label style="flex:1;min-width:200px;display:flex;flex-direction:column;gap:4px;font-size:12px;color:#555">'
+    + '排除关键词 <span style="color:#bbb;font-weight:400">（含以下词的查询均排除，逗号分隔）</span>'
+    + '<textarea id="rkExclKw" rows="2" style="border:1px solid #dde1ea;border-radius:6px;padding:6px 9px;font-size:12px;resize:vertical;outline:none;font-family:monospace" placeholder="例：youtube, download video"></textarea></label>'
+    + '</div>'
+    + '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">'
+    + '<button onclick="rkApplyExcl()" style="background:#4f6ef7;color:#fff;border:none;border-radius:6px;padding:6px 18px;font-size:12px;cursor:pointer;font-weight:600">应用排除</button>'
+    + '<button onclick="rkClearExcl()" style="background:#fff;color:#888;border:1px solid #dde1ea;border-radius:6px;padding:5px 14px;font-size:12px;cursor:pointer">清除</button>'
+    + '<span id="rkExclSummary" style="font-size:12px;color:#aab"></span>'
+    + '</div></div></div>'
+    // ① AI Report (first)
+    + '<div class="ai-card">'
+    + '<div class="ai-card-header" onclick="rkToggle(\'rkAiContent\',\'rkAiArrow\')" style="cursor:pointer;user-select:none;display:flex;align-items:center">'
+    + '<div class="ai-card-title">✨ AI 分析报告 <span class="ai-badge">GPT-4o</span></div>'
+    + '<span id="rkAiArrow" style="margin-left:auto;color:#aab;font-size:11px;white-space:nowrap">▼ 收起</span>'
+    + '</div><div id="rkAiContent"><div class="ai-body loading" id="rkAiBody">点击「✨ 生成 AI 报告」自动分析本周 GSC 数据</div></div></div>'
+    // ② Overview
+    + '<div class="table-card">'
+    + rkColHdr('rkOvContent','rkOvArrow','整体概览','本周 vs 上周')
+    + '<div id="rkOvContent"><div class="rk-grid" id="rkOverviewGrid" style="padding:12px 4px 4px"></div></div></div>'
+    // ③ Core keywords
+    + '<div class="table-card">'
+    + rkColHdr('rkCoreContent','rkCoreArrow','核心关键词追踪','8 个追踪词')
+    + '<div id="rkCoreContent"><div style="overflow-x:auto"><table><thead><tr>'
+    + '<th>关键词</th>'
+    + '<th onclick="rkSort(\'rkCoreBody\',1,-1)">本周点击</th><th onclick="rkSort(\'rkCoreBody\',2,-1)">上周点击</th>'
+    + '<th onclick="rkSort(\'rkCoreBody\',3,-1)">变化%</th><th onclick="rkSort(\'rkCoreBody\',4,-1)">本周展示</th>'
+    + '<th onclick="rkSort(\'rkCoreBody\',5,-1)">点击率</th><th onclick="rkSort(\'rkCoreBody\',6,-1)">本周排名</th>'
+    + '<th onclick="rkSort(\'rkCoreBody\',7,-1)">上周排名</th><th onclick="rkSort(\'rkCoreBody\',8,-1)">排名变化</th>'
+    + '</tr></thead><tbody id="rkCoreBody"></tbody></table></div></div></div>'
+    // ④ Risers
+    + '<div class="table-card">'
+    + rkColHdr('rkRisersContent','rkRisersArrow','🚀 点击增长 Top 20','本周点击增长最多的关键词')
+    + '<div id="rkRisersContent"><div style="overflow-x:auto"><table><thead><tr>'
+    + '<th>#</th><th>关键词</th><th>上周→本周点击</th>'
+    + '<th onclick="rkSort(\'rkRisersBody\',3,-1)">变化量</th><th onclick="rkSort(\'rkRisersBody\',4,-1)">变化%</th>'
+    + '<th onclick="rkSort(\'rkRisersBody\',5,-1)">本周排名</th>'
+    + '</tr></thead><tbody id="rkRisersBody"></tbody></table></div></div></div>'
+    // ⑤ Fallers
+    + '<div class="table-card">'
+    + rkColHdr('rkFallersContent','rkFallersArrow','📉 点击下滑 Top 20','本周点击下降最多的关键词')
+    + '<div id="rkFallersContent"><div style="overflow-x:auto"><table><thead><tr>'
+    + '<th>#</th><th>关键词</th><th>上周→本周点击</th>'
+    + '<th onclick="rkSort(\'rkFallersBody\',3,-1)">变化量</th><th onclick="rkSort(\'rkFallersBody\',4,-1)">变化%</th>'
+    + '<th onclick="rkSort(\'rkFallersBody\',5,-1)">本周排名</th>'
+    + '</tr></thead><tbody id="rkFallersBody"></tbody></table></div></div></div>'
+    // ⑥ Pages (with filter)
+    + '<div class="table-card">'
+    + rkColHdr('rkUrlContent','rkUrlArrow','页面表现分析','按本周点击降序')
+    + '<div id="rkUrlContent">'
+    + rkFilterBar('rkUrlMinClicks','rkUrlChangeDir','rkUrlCount')
+    + '<div style="overflow-x:auto"><table><thead><tr>'
+    + '<th>页面 URL</th>'
+    + '<th onclick="rkSort(\'rkUrlBody\',1,-1)">本周点击</th><th onclick="rkSort(\'rkUrlBody\',2,-1)">上周点击</th>'
+    + '<th onclick="rkSort(\'rkUrlBody\',3,-1)">变化%</th><th onclick="rkSort(\'rkUrlBody\',4,-1)">本周展示</th>'
+    + '<th onclick="rkSort(\'rkUrlBody\',5,-1)">点击率</th><th onclick="rkSort(\'rkUrlBody\',6,-1)">本周排名</th>'
+    + '</tr></thead><tbody id="rkUrlBody"></tbody></table></div></div></div>'
+    // ⑦ Countries (with filter)
+    + '<div class="table-card">'
+    + rkColHdr('rkCnContent','rkCnArrow','国家分布分析','按本周点击降序')
+    + '<div id="rkCnContent">'
+    + rkFilterBar('rkCnMinClicks','rkCnChangeDir','rkCnCount')
+    + '<div style="overflow-x:auto"><table><thead><tr>'
+    + '<th>国家/地区</th>'
+    + '<th onclick="rkSort(\'rkCountryBody\',1,-1)">本周点击</th><th onclick="rkSort(\'rkCountryBody\',2,-1)">上周点击</th>'
+    + '<th onclick="rkSort(\'rkCountryBody\',3,-1)">变化%</th><th onclick="rkSort(\'rkCountryBody\',4,-1)">本周展示</th>'
+    + '<th onclick="rkSort(\'rkCountryBody\',5,-1)">点击率</th><th onclick="rkSort(\'rkCountryBody\',6,-1)">本周排名</th>'
+    + '</tr></thead><tbody id="rkCountryBody"></tbody></table></div></div></div>'
+    + '</div>'; // end rkBody
+}
+
+function rankingInit() {
+  try {
+    var c = localStorage.getItem('gsc_current');
+    var p = localStorage.getItem('gsc_previous');
+    rkCurrent = c ? JSON.parse(c) : null;
+    rkPrev    = p ? JSON.parse(p) : null;
+  } catch(e) { rkCurrent = null; rkPrev = null; }
+  // Load saved exclusion or auto-detect will run inside rkComputeAll
+  try {
+    var saved = localStorage.getItem('gsc_excl');
+    if (saved) rkExclusion = JSON.parse(saved);
+  } catch(e) {}
+  // Set initial arrow state for collapsed exclusion section
+  var exclArrow = document.getElementById('rkExclArrow');
+  if (exclArrow) exclArrow.textContent = '▶ 展开';
+  if (rkCurrent) { rkComputeAll(); rkRenderAll(); }
+}
+
+// ── 上传 ─────────────────────────────────────────────────────
+function rkHandleUpload(input) {
+  var file = input.files && input.files[0];
+  if (!file) return;
+  if (typeof XLSX === 'undefined') { alert('SheetJS 库未加载，请检查网络连接'); return; }
+  var reader = new FileReader();
+  reader.onerror = function() { alert('文件读取失败'); };
+  reader.onload = function(e) {
+    try {
+      var wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+      var parsed = rkParseXlsx(wb, file.name);
+      if (!parsed) { alert('解析失败，请确认是 GSC 导出的 Excel 文件'); return; }
+      if (rkCurrent) {
+        localStorage.setItem('gsc_previous', JSON.stringify(rkCurrent));
+        rkPrev = rkCurrent;
+      }
+      rkCurrent = parsed;
+      localStorage.setItem('gsc_current', JSON.stringify(parsed));
+      rkComputeAll();
+      rkRenderAll();
+      if (input.value !== undefined) input.value = '';
+    } catch(err) { alert('解析出错：' + err.message); }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ── xlsx 解析 ─────────────────────────────────────────────────
+function rkParseSheet(wb, name) {
+  var ws = wb.Sheets[name];
+  if (!ws) return [];
+  var data = XLSX.utils.sheet_to_json(ws, { header: 1, defval: 0 });
+  if (data.length < 2) return [];
+  return data.slice(1).map(function(r) {
+    var cc = +r[1]||0, pc = +r[2]||0;
+    return {
+      name: String(r[0]||'').trim(),
+      currClicks: cc, prevClicks: pc,
+      currImpr: +r[3]||0, prevImpr: +r[4]||0,
+      currCTR:  +r[5]||0, prevCTR:  +r[6]||0,
+      currPos:  +r[7]||0, prevPos:  +r[8]||0,
+      clickChg: cc - pc,
+      posChg:   (+r[8]&&+r[7]) ? +((+r[8]-(+r[7])).toFixed(2)) : null,
+    };
+  }).filter(function(r){ return r.name; });
+}
+
+function rkParseXlsx(wb, filename) {
+  var queries   = rkParseSheet(wb, '查询数');
+  var pages     = rkParseSheet(wb, '网页');
+  var countries = rkParseSheet(wb, '国家_地区');
+  if (!queries.length && !pages.length) return null;
+  var src = pages.length ? pages : queries;
+  var totalCC = src.reduce(function(s,r){return s+r.currClicks;},0);
+  var totalPC = src.reduce(function(s,r){return s+r.prevClicks;},0);
+  var totalCI = src.reduce(function(s,r){return s+r.currImpr;},0);
+  var totalPI = src.reduce(function(s,r){return s+r.prevImpr;},0);
+  var wPN=0,wPD=0,wCN=0,wCD=0;
+  src.forEach(function(r){
+    if(r.currPos&&r.currImpr){wCN+=r.currPos*r.currImpr;wCD+=r.currImpr;}
+    if(r.prevPos&&r.prevImpr){wPN+=r.prevPos*r.prevImpr;wPD+=r.prevImpr;}
+  });
+  return {
+    queries: queries, pages: pages, countries: countries,
+    overview: {
+      currClicks:totalCC, prevClicks:totalPC,
+      currImpr:totalCI,   prevImpr:totalPI,
+      currCTR: totalCI ? totalCC/totalCI : 0,
+      prevCTR: totalPI ? totalPC/totalPI : 0,
+      currPos: wCD ? wCN/wCD : 0,
+      prevPos: wPD ? wPN/wPD : 0,
+    },
+    filename: filename,
+    uploadDate: new Date().toISOString(),
+  };
+}
+
+// ── 渲染总入口 ────────────────────────────────────────────────
+function rkRenderAll() {
+  if (!rkEffective) return;
+  var uploadZone = document.getElementById('rkUploadZoneWrap');
+  var body = document.getElementById('rkBody');
+  if (uploadZone) uploadZone.style.display = 'none';
+  if (body) body.style.display = 'flex';
+  var info = document.getElementById('rkDateInfo');
+  if (info) {
+    var txt = '当前数据：<b>' + (rkCurrent.filename || rkCurrent.uploadDate.slice(0,10)) + '</b>';
+    if (rkPrev) txt += '&nbsp;&nbsp;上次文件：<b>' + (rkPrev.filename || rkPrev.uploadDate.slice(0,10)) + '</b>';
+    info.innerHTML = txt;
+  }
+  rkRenderOverview();
+  rkRenderCoreKws();
+  rkRenderMovers();
+  rkRenderByUrl();
+  rkRenderByCountry();
+}
+
+// ── 概览 ──────────────────────────────────────────────────────
+function rkRenderOverview() {
+  var ov = rkEffective.overview;
+  function chgBadge(curr, prev, invert) {
+    if (!prev) return '';
+    var diff = curr - prev;
+    var isGood = invert ? diff < 0 : diff > 0;
+    var pct = (diff/Math.abs(prev)*100).toFixed(1);
+    if (diff === 0) return '<span style="background:#f0f2f7;color:#888;display:inline-block;font-size:12px;font-weight:700;padding:2px 7px;border-radius:5px;margin-left:6px;vertical-align:middle">持平</span>';
+    var cls = isGood ? 'rk-chg-up' : 'rk-chg-dn';
+    var sign = diff > 0 ? '+' : '';
+    return '<span class="' + cls + '">' + sign + pct + '%</span>';
+  }
+  var cards = [
+    { label:'本周总点击', val: rkFmt(ov.currClicks), prev:'上周：'+rkFmt(ov.prevClicks), badge: chgBadge(ov.currClicks,ov.prevClicks,false) },
+    { label:'本周总展示', val: rkFmt(ov.currImpr),   prev:'上周：'+rkFmt(ov.prevImpr),   badge: chgBadge(ov.currImpr,ov.prevImpr,false) },
+    { label:'平均点击率', val: rkPct(ov.currCTR),     prev:'上周：'+rkPct(ov.prevCTR),    badge: chgBadge(ov.currCTR,ov.prevCTR,false) },
+    { label:'平均排名',   val: ov.currPos?ov.currPos.toFixed(1):'—', prev:'上周：'+(ov.prevPos?ov.prevPos.toFixed(1):'—'), badge: ov.currPos&&ov.prevPos?chgBadge(ov.currPos,ov.prevPos,true):'' },
+  ];
+  var grid = document.getElementById('rkOverviewGrid');
+  if (grid) grid.innerHTML = cards.map(function(c) {
+    return '<div class="rk-card"><div class="rk-label">'+c.label+'</div>'
+      + '<div class="rk-val">'+c.val+c.badge+'</div>'
+      + '<div class="rk-prev">'+c.prev+'</div></div>';
+  }).join('');
+}
+
+// ── 核心关键词 ────────────────────────────────────────────────
+function rkRenderCoreKws() {
+  var rows = rkEffective.queries;
+  var html = RK_CORE_KWS.map(function(kw) {
+    var r = rows.find(function(x){ return x.name.toLowerCase() === kw; });
+    if (!r) return '<tr style="opacity:.4"><td class="rk-kw"><b>'+esc(kw)+'</b></td>'
+      + '<td colspan="8" style="color:#bbb;font-style:italic">未收录</td></tr>';
+    var pc = r.prevClicks>0 ? (r.clickChg/r.prevClicks*100) : null;
+    var pcStr = pc!==null ? (r.clickChg>=0?'+':'')+pc.toFixed(1)+'%' : '新增';
+    var posCls = r.posChg>0?'rkup':(r.posChg<0?'rkdn':'rkfl');
+    var posStr = r.posChg!==null ? (r.posChg>0?'▲'+r.posChg.toFixed(1):r.posChg<0?'▼'+Math.abs(r.posChg).toFixed(1):'—') : '—';
+    return '<tr>'
+      + '<td class="rk-kw"><b>'+esc(kw)+'</b></td>'
+      + '<td style="font-weight:700">'+rkFmt(r.currClicks)+'</td>'
+      + '<td style="color:#888">'+rkFmt(r.prevClicks)+'</td>'
+      + '<td class="'+(r.clickChg>=0?'rkup':'rkdn')+'">'+pcStr+'</td>'
+      + '<td>'+rkFmt(r.currImpr)+'</td>'
+      + '<td>'+rkPct(r.currCTR)+'</td>'
+      + '<td style="font-weight:600">'+(r.currPos?r.currPos.toFixed(1):'—')+'</td>'
+      + '<td style="color:#888">'+(r.prevPos?r.prevPos.toFixed(1):'—')+'</td>'
+      + '<td class="'+posCls+'">'+posStr+'</td></tr>';
+  }).join('');
+  var el = document.getElementById('rkCoreBody');
+  if (el) el.innerHTML = html || '<tr><td colspan="9" class="empty">暂无数据</td></tr>';
+}
+
+// ── 点击涨跌 Top20 ────────────────────────────────────────────
+function rkRenderMovers() {
+  var rows = rkEffective.queries.filter(function(r){ return r.prevClicks > 0; });
+  var risers  = rows.slice().sort(function(a,b){ return b.clickChg-a.clickChg; }).slice(0,20);
+  var fallers = rows.slice().sort(function(a,b){ return a.clickChg-b.clickChg; }).slice(0,20);
+  var rEl = document.getElementById('rkRisersBody');
+  var fEl = document.getElementById('rkFallersBody');
+  if (rEl) rEl.innerHTML = rkMoverRows(risers);
+  if (fEl) fEl.innerHTML = rkMoverRows(fallers);
+}
+
+function rkMoverRows(rows) {
+  if (!rows.length) return '<tr><td colspan="6" class="empty">暂无数据</td></tr>';
+  return rows.map(function(r, i) {
+    var up = r.clickChg >= 0;
+    var pc = r.prevClicks>0 ? (r.clickChg/r.prevClicks*100).toFixed(1) : null;
+    return '<tr>'
+      + '<td style="color:#aab;font-size:12px;width:30px">'+(i+1)+'</td>'
+      + '<td class="rk-kw" title="'+esc(r.name)+'">'+esc(r.name)+'</td>'
+      + '<td style="font-size:12px;color:#555">'+rkFmt(r.prevClicks)+' → '+rkFmt(r.currClicks)+'</td>'
+      + '<td class="'+(up?'rkup':'rkdn')+'">'+(up?'+':'')+rkFmt(r.clickChg)+'</td>'
+      + '<td class="'+(up?'rkup':'rkdn')+'">'+(pc!==null?(up?'+':'')+pc+'%':'—')+'</td>'
+      + '<td>'+(r.currPos?r.currPos.toFixed(1):'—')+'</td></tr>';
+  }).join('');
+}
+
+// ── 页面 / 国家（直接用 GSC sheet，支持筛选）──────────────────
+function rkUrlRows(list) {
+  if (!list.length) return '<tr><td colspan="7" class="empty">暂无数据</td></tr>';
+  return list.map(function(r) {
+    var slug = r.name.replace(/^https?:\/\/[^\/]+/,'')||'/';
+    var up = r.clickChg>=0;
+    var pc = r.prevClicks>0?(r.clickChg/r.prevClicks*100).toFixed(1):null;
+    return '<tr>'
+      + '<td class="rk-url" title="'+esc(r.name)+'"><a href="'+esc(r.name)+'" target="_blank">'+esc(slug)+'</a></td>'
+      + '<td style="font-weight:600">'+rkFmt(r.currClicks)+'</td>'
+      + '<td style="color:#888">'+rkFmt(r.prevClicks)+'</td>'
+      + '<td class="'+(up?'rkup':'rkdn')+'">'+(pc!==null?(up?'+':'')+pc+'%':'新增')+'</td>'
+      + '<td>'+rkFmt(r.currImpr)+'</td>'
+      + '<td>'+rkPct(r.currCTR)+'</td>'
+      + '<td>'+(r.currPos?r.currPos.toFixed(1):'—')+'</td></tr>';
+  }).join('');
+}
+function rkCountryRows(list) {
+  if (!list.length) return '<tr><td colspan="7" class="empty">暂无数据</td></tr>';
+  return list.map(function(r) {
+    var up = r.clickChg>=0;
+    var pc = r.prevClicks>0?(r.clickChg/r.prevClicks*100).toFixed(1):null;
+    return '<tr>'
+      + '<td style="font-weight:600">'+esc(r.name)+'</td>'
+      + '<td style="font-weight:600">'+rkFmt(r.currClicks)+'</td>'
+      + '<td style="color:#888">'+rkFmt(r.prevClicks)+'</td>'
+      + '<td class="'+(up?'rkup':'rkdn')+'">'+(pc!==null?(up?'+':'')+pc+'%':'新增')+'</td>'
+      + '<td>'+rkFmt(r.currImpr)+'</td>'
+      + '<td>'+rkPct(r.currCTR)+'</td>'
+      + '<td>'+(r.currPos?r.currPos.toFixed(1):'—')+'</td></tr>';
+  }).join('');
+}
+function rkApplyFilter(minId, dirId) {
+  var isUrl = minId === 'rkUrlMinClicks';
+  var minClicks = parseInt(document.getElementById(minId).value) || 0;
+  var dir = document.getElementById(dirId).value;
+  var src = (rkEffective ? (isUrl ? rkEffective.pages : rkEffective.countries) : []) || [];
+  var list = src.filter(function(r) {
+    if (r.currClicks < minClicks) return false;
+    if (dir === 'up' && r.clickChg <= 0) return false;
+    if (dir === 'dn' && r.clickChg >= 0) return false;
+    return true;
+  }).sort(function(a,b){return b.currClicks-a.currClicks;});
+  var countId = isUrl ? 'rkUrlCount' : 'rkCnCount';
+  var bodyId  = isUrl ? 'rkUrlBody'  : 'rkCountryBody';
+  var countEl = document.getElementById(countId);
+  var bodyEl  = document.getElementById(bodyId);
+  if (countEl) countEl.textContent = '共 '+list.length+' 条 / 合计 '+rkFmt(list.reduce(function(s,r){return s+r.currClicks;},0))+' 次点击';
+  if (bodyEl)  bodyEl.innerHTML = isUrl ? rkUrlRows(list) : rkCountryRows(list);
+}
+function rkRenderByUrl()     { rkApplyFilter('rkUrlMinClicks','rkUrlChangeDir'); }
+function rkRenderByCountry() { rkApplyFilter('rkCnMinClicks','rkCnChangeDir'); }
+
+// ── AI 报告 ───────────────────────────────────────────────────
+function rkGenerateReport() {
+  if (!rkCurrent) { alert('请先上传 Excel 文件'); return; }
+  var btn = document.getElementById('rkReportBtn');
+  var reportEl = document.getElementById('rkAiBody');
+  if (btn) { btn.disabled = true; btn.textContent = '生成中...'; }
+  if (reportEl) { reportEl.className = 'ai-body loading'; reportEl.textContent = '正在生成报告...'; }
+
+  var ov = rkCurrent.overview;
+  var coreLines = RK_CORE_KWS.map(function(kw) {
+    var r = rkCurrent.queries.find(function(x){return x.name.toLowerCase()===kw;});
+    if (!r) return '  '+kw+': 未收录';
+    var pc = r.prevClicks>0?(r.clickChg/r.prevClicks*100).toFixed(1)+'%':'新增';
+    return '  '+kw+': 点击 '+rkFmt(r.currClicks)+'（'+(r.clickChg>=0?'+':'')+pc+'），排名 '+(r.currPos?r.currPos.toFixed(1):'—')+'（上周 '+(r.prevPos?r.prevPos.toFixed(1):'—')+'）';
+  }).join('\n');
+
+  var withPrev = rkCurrent.queries.filter(function(r){return r.prevClicks>0;});
+  var top5up  = withPrev.slice().sort(function(a,b){return b.clickChg-a.clickChg;}).slice(0,5);
+  var top5dn  = withPrev.slice().sort(function(a,b){return a.clickChg-b.clickChg;}).slice(0,5);
+  var riserStr = top5up.map(function(r){var pc=(r.clickChg/r.prevClicks*100).toFixed(1);return '  '+r.name+': +'+rkFmt(r.clickChg)+'（'+pc+'%）';}).join('\n');
+  var fallerStr= top5dn.map(function(r){var pc=(r.clickChg/r.prevClicks*100).toFixed(1);return '  '+r.name+': '+rkFmt(r.clickChg)+'（'+pc+'%）';}).join('\n');
+  var top5p = (rkCurrent.pages||[]).slice().sort(function(a,b){return b.currClicks-a.currClicks;}).slice(0,5);
+  var pageStr = top5p.map(function(r){var slug=r.name.replace(/^https?:\/\/[^\/]+/,'')||'/';var pc=r.prevClicks>0?(r.clickChg/r.prevClicks*100).toFixed(1)+'%':'新增';return '  '+slug+': '+rkFmt(r.currClicks)+'（'+(r.clickChg>=0?'+':'')+pc+'）';}).join('\n');
+  var top5c = (rkCurrent.countries||[]).slice().sort(function(a,b){return b.currClicks-a.currClicks;}).slice(0,5);
+  var cStr = top5c.map(function(r){var pc=r.prevClicks>0?(r.clickChg/r.prevClicks*100).toFixed(1)+'%':'新增';return '  '+r.name+': '+rkFmt(r.currClicks)+'（'+(r.clickChg>=0?'+':'')+pc+'）';}).join('\n');
+
+  var fullPrompt = '你是一位 SEO 分析专家，请根据 lynote.ai 的 Google Search Console 数据生成中文分析报告（400-500字）。\n\n'
+    + '【数据说明】本周（过去7天） vs 上周（先前7天）\n\n'
+    + '【整体概况】\n'
+    + '- 本周总点击：'+rkFmt(ov.currClicks)+'，上周：'+rkFmt(ov.prevClicks)+'，变化：'+(ov.currClicks>=ov.prevClicks?'+':'')+rkFmt(ov.currClicks-ov.prevClicks)+'\n'
+    + '- 本周总展示：'+rkFmt(ov.currImpr)+'，上周：'+rkFmt(ov.prevImpr)+'\n'
+    + '- 平均点击率：'+rkPct(ov.currCTR)+'（上周 '+rkPct(ov.prevCTR)+'）\n'
+    + '- 平均排名：'+(ov.currPos?ov.currPos.toFixed(1):'—')+'（上周 '+(ov.prevPos?ov.prevPos.toFixed(1):'—')+'）\n\n'
+    + '【核心关键词表现】\n'+coreLines+'\n\n'
+    + '【点击增长 Top5 关键词】\n'+riserStr+'\n\n'
+    + '【点击下滑 Top5 关键词】\n'+fallerStr+'\n\n'
+    + '【页面点击 Top5】\n'+pageStr+'\n\n'
+    + '【国家点击 Top5】\n'+cStr+'\n\n'
+    + '请输出报告，包含：整体流量趋势判断、核心关键词表现亮点与预警、值得关注的重点页面和国家、本周行动建议。语气专业简洁，逻辑连贯，不要逐条罗列。';
+
+  fetch('/api/summary', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fullPrompt: fullPrompt }),
+  })
+  .then(function(res) { return res.json(); })
+  .then(function(data) {
+    if (reportEl) { reportEl.className = 'ai-body'; reportEl.textContent = data.summary || data.error || '无结果'; }
+  })
+  .catch(function(e) {
+    if (reportEl) { reportEl.className = 'ai-body'; reportEl.textContent = '⚠️ 生成失败：' + e.message; }
+  })
+  .finally(function() {
+    if (btn) { btn.disabled = false; btn.textContent = '✨ 生成 AI 报告'; }
+  });
+}
+
+// ── 排序 ─────────────────────────────────────────────────────
+function rkSort(tbodyId, colIdx, defaultDir) {
+  var tbody = document.getElementById(tbodyId);
+  if (!tbody) return;
+  var rows = Array.from(tbody.querySelectorAll('tr'));
+  var state = rkSortStates[tbodyId] || { col: -1, dir: 1 };
+  var dir = state.col === colIdx ? -state.dir : defaultDir;
+  rkSortStates[tbodyId] = { col: colIdx, dir: dir };
+  rows.sort(function(a, b) {
+    var av = rkCellVal(a, colIdx), bv = rkCellVal(b, colIdx);
+    if (!isNaN(av) && !isNaN(bv)) return (parseFloat(av) - parseFloat(bv)) * dir;
+    return String(av).localeCompare(String(bv)) * dir;
+  });
+  rows.forEach(function(r) { tbody.appendChild(r); });
+  var table = tbody.closest('table');
+  if (table) table.querySelectorAll('th').forEach(function(th, i) {
+    th.classList.remove('sort-asc','sort-desc');
+    if (i === colIdx) th.classList.add(dir === 1 ? 'sort-asc' : 'sort-desc');
+  });
+}
+function rkCellVal(row, idx) {
+  var cell = row.cells[idx];
+  return cell ? cell.textContent.replace(/[+▲▼,%]/g,'').trim() : '';
+}
+function rkFmt(n) {
+  if (n===null||n===undefined||n==='') return '—';
+  return Number(n).toLocaleString('en-US');
+}
+function rkPct(v) { return v ? (v*100).toFixed(1)+'%' : '0.0%'; }
+// ── 排除逻辑 ──────────────────────────────────────────────────
+function rkBuildDataset(pages, queries, countries) {
+  var cc=0,pc=0,ci=0,pi=0,wCN=0,wCD=0,wPN=0,wPD=0;
+  pages.forEach(function(r){
+    cc+=r.currClicks; pc+=r.prevClicks; ci+=r.currImpr; pi+=r.prevImpr;
+    if(r.currPos&&r.currImpr){wCN+=r.currPos*r.currImpr;wCD+=r.currImpr;}
+    if(r.prevPos&&r.prevImpr){wPN+=r.prevPos*r.prevImpr;wPD+=r.prevImpr;}
+  });
+  return {
+    queries: queries, pages: pages, countries: countries,
+    overview: { currClicks:cc, prevClicks:pc, currImpr:ci, prevImpr:pi,
+      currCTR:ci?cc/ci:0, prevCTR:pi?pc/pi:0, currPos:wCD?wCN/wCD:0, prevPos:wPD?wPN/wPD:0 },
+  };
+}
+function rkComputeAll() {
+  if (!rkCurrent) { rkEffective=null; rkDataAll=null; rkDataCore=null; return; }
+  // Auto-detect if no saved exclusion, or saved exclusion is empty (from old clear behavior)
+  var noUserExcl = !localStorage.getItem('gsc_excl') || (!rkExclusion.urlPats.length && !rkExclusion.kwPats.length);
+  if (noUserExcl) {
+    rkExclusion = { urlPats: RK_AUTO_URL_PATS, kwPats: RK_AUTO_KW_PATS };
+    var uEl = document.getElementById('rkExclUrl');
+    var kEl = document.getElementById('rkExclKw');
+    if (uEl) uEl.value = rkExclusion.urlPats.join(', ');
+    if (kEl) kEl.value = rkExclusion.kwPats.join(', ');
+  }
+  // All data (no exclusion)
+  rkDataAll = rkBuildDataset(rkCurrent.pages, rkCurrent.queries, rkCurrent.countries);
+  // Core data (apply exclusions)
+  function exclUrl(n){ var lo=n.toLowerCase(); return rkExclusion.urlPats.some(function(p){return lo.indexOf(p)!==-1;}); }
+  function exclKw(n) { var lo=n.toLowerCase(); return rkExclusion.kwPats.some(function(p){return lo.indexOf(p)!==-1;}); }
+  var filteredPages   = rkCurrent.pages.filter(function(r){return !exclUrl(r.name);});
+  var filteredQueries = rkCurrent.queries.filter(function(r){return !exclKw(r.name);});
+  rkDataCore = rkBuildDataset(filteredPages, filteredQueries, rkCurrent.countries);
+  rkDataCore.exclPages   = rkCurrent.pages.length   - filteredPages.length;
+  rkDataCore.exclQueries = rkCurrent.queries.length - filteredQueries.length;
+  // Set active dataset
+  rkEffective = rkViewMode === 'all' ? rkDataAll : rkDataCore;
+  // Update badges
+  var ep = rkDataCore.exclPages, eq = rkDataCore.exclQueries;
+  var allClicks  = rkDataAll.overview.currClicks;
+  var coreClicks = rkDataCore.overview.currClicks;
+  var exclPct = allClicks ? ((allClicks-coreClicks)/allClicks*100).toFixed(1) : 0;
+  var badgeEl = document.getElementById('rkAutoDetectBadge');
+  if (badgeEl) {
+    if (ep || eq) {
+      badgeEl.innerHTML = '已自动识别并排除 <b>'+ep+'</b> 个迁移功能页（YouTube工具/博客），含 <b>'+eq+'</b> 个相关关键词，占全站点击约 <b style="color:#e53935">'+exclPct+'%</b>　→　切换「全站总览」可查看含迁移功能的完整数据';
+      badgeEl.style.display = '';
+    } else {
+      badgeEl.style.display = 'none';
+    }
+  }
+  var sumEl = document.getElementById('rkExclSummary');
+  if (sumEl) {
+    sumEl.innerHTML = (ep||eq)
+      ? '已排除 页面 '+ep+' 个、关键词 '+eq+' 个，影响点击约 <b style="color:#e53935">'+exclPct+'%</b>'
+      : '当前规则无匹配';
+    sumEl.style.color = '#888';
+  }
+}
+function rkApplyExcl() {
+  var urlTxt = (document.getElementById('rkExclUrl')||{}).value || '';
+  var kwTxt  = (document.getElementById('rkExclKw') ||{}).value || '';
+  rkExclusion.urlPats = urlTxt.split(',').map(function(s){return s.trim().toLowerCase();}).filter(Boolean);
+  rkExclusion.kwPats  = kwTxt.split(',').map(function(s){return s.trim().toLowerCase();}).filter(Boolean);
+  localStorage.setItem('gsc_excl', JSON.stringify(rkExclusion));
+  rkComputeAll();
+  if (rkEffective) rkRenderAll();
+}
+function rkClearExcl() {
+  rkExclusion = { urlPats: [], kwPats: [] };
+  localStorage.removeItem('gsc_excl'); // remove so auto-detect re-runs on next rkComputeAll
+  var uEl = document.getElementById('rkExclUrl');
+  var kEl = document.getElementById('rkExclKw');
+  if (uEl) uEl.value = ''; if (kEl) kEl.value = '';
+  rkComputeAll();
+  if (rkEffective) rkRenderAll();
+}
+
+function rkToggle(contentId, arrowId) {
+  var el = document.getElementById(contentId);
+  var arrow = document.getElementById(arrowId);
+  if (!el) return;
+  var collapsed = el.style.display === 'none';
+  el.style.display = collapsed ? '' : 'none';
+  if (arrow) arrow.textContent = collapsed ? '▼ 收起' : '▶ 展开';
+}
+// ══════════════════════════════════════════════════════════════
+// 竞品页面分析
+// ══════════════════════════════════════════════════════════════
+var cpData = null;
+var cpPendingFiles = null;
+var cpActiveSub = 'overview';
+var LYNOTE_DOMAIN_PAT = 'lynote';
+
+var CP_INDEX_KEY = 'cp_index_v2';
+function cpDomainKey(d) { return 'cp_dom_' + d; }
+
+function cpFilterPages(comp) {
+  var pages = (comp.pages||[]).filter(function(p){ return p.currTraffic>0||p.prevTraffic>0; });
+  var newLost = pages.filter(function(p){ return p.status==='New'||p.status==='Lost'; });
+  var rest = pages.filter(function(p){ return p.status!=='New'&&p.status!=='Lost'; })
+    .sort(function(a,b){ return Math.max(b.currTraffic,b.prevTraffic)-Math.max(a.currTraffic,a.prevTraffic); })
+    .slice(0,300);
+  return newLost.concat(rest);
+}
+
+function cpSaveToStorage() {
+  if (!cpData) return;
+  var domains = Object.keys(cpData.competitors);
+  var savedDomains = [];
+  var failedDomains = [];
+  domains.forEach(function(d) {
+    try {
+      var comp = cpData.competitors[d];
+      var pages = cpFilterPages(comp);
+      localStorage.setItem(cpDomainKey(d), JSON.stringify({ pages:pages, exportedCount:comp.exportedCount, isLynote:comp.isLynote }));
+      savedDomains.push(d);
+    } catch(e) { failedDomains.push(d); }
+  });
+  try {
+    localStorage.setItem(CP_INDEX_KEY, JSON.stringify({
+      currentDate: cpData.currentDate, prevDate: cpData.prevDate,
+      totalCounts: cpData.totalCounts||{}, domains: savedDomains
+    }));
+  } catch(e) {}
+  if (failedDomains.length) {
+    alert('以下竞品因数据量过大未能保存（刷新后会丢失）：\n' + failedDomains.join(', ') + '\n建议减少上传文件数量');
+  }
+}
+
+function cpLoadFromStorage() {
+  try {
+    var idxStr = localStorage.getItem(CP_INDEX_KEY);
+    if (!idxStr) {
+      // 兼容旧格式
+      var old = localStorage.getItem('competitor_pages_data');
+      if (old) { cpData = JSON.parse(old); return true; }
+      return false;
+    }
+    var idx = JSON.parse(idxStr);
+    cpData = { currentDate:idx.currentDate, prevDate:idx.prevDate, totalCounts:idx.totalCounts||{}, competitors:{} };
+    (idx.domains||[]).forEach(function(d) {
+      try {
+        var s = localStorage.getItem(cpDomainKey(d));
+        if (s) cpData.competitors[d] = JSON.parse(s);
+      } catch(e) {}
+    });
+    return Object.keys(cpData.competitors).length > 0;
+  } catch(e) { return false; }
+}
+
+function cpDeleteFromStorage(domain) {
+  try { localStorage.removeItem(cpDomainKey(domain)); } catch(e) {}
+  try {
+    var idxStr = localStorage.getItem(CP_INDEX_KEY);
+    if (idxStr) {
+      var idx = JSON.parse(idxStr);
+      idx.domains = (idx.domains||[]).filter(function(d){ return d !== domain; });
+      localStorage.setItem(CP_INDEX_KEY, JSON.stringify(idx));
+    }
+  } catch(e) {}
+}
+var QUILLBOT_PAT = 'quillbot';
+var QUILLBOT_EXPORT = 3000;
+var QUILLBOT_ACTUAL = 21596;
+
+var LYNOTE_CORE_KWS = ['ai detector','humanize ai','youtube transcript','youtube video summarizer','note ai','compress image','video to text','audio to text'];
+function cpDetailKey(domain) { return 'page_details_' + domain; }
+function cpGetStoredDetails(domain) { try { return JSON.parse(localStorage.getItem(cpDetailKey(domain))||'{}'); } catch(e) { return {}; } }
+function cpSaveDetails(domain, data) { try { localStorage.setItem(cpDetailKey(domain), JSON.stringify(data)); } catch(e) {} }
+function cpFetchOnePage(url) {
+  var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 8000) : null;
+  var opts = { mode:'cors' }; if (ctrl) opts.signal = ctrl.signal;
+  return fetch(url, opts)
+    .then(function(r){ if(timer) clearTimeout(timer); if(!r.ok) throw new Error('HTTP '+r.status); return r.text(); })
+    .then(function(html){
+      var tm=html.match(/<title[^>]*>([^<]*)<\/title>/i);
+      var dm=html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)/i)||html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+name=["']description["']/i);
+      var hm=html.match(/<h1[^>]*>([^<]*)<\/h1>/i);
+      return { fetched:true, title:(tm?tm[1].trim():null), description:(dm?dm[1].trim():null), h1:(hm?hm[1].trim():null) };
+    })
+    .catch(function(e){ if(timer) clearTimeout(timer); return { fetched:false, error:'无法访问' }; });
+}
+function cpFetchDomain(domain) {
+  var comp=cpData&&cpData.competitors&&cpData.competitors[domain]; if(!comp) return;
+  var newPgs=comp.pages.filter(function(p){ return p.status==='New'&&p.currTraffic>0; });
+  if (!newPgs.length) return;
+  var stored=cpGetStoredDetails(domain), sid=cpSan(domain);
+  var progEl=document.getElementById('cpFetchProg-'+sid), fillEl=document.getElementById('cpFetchFill-'+sid);
+  var textEl=document.getElementById('cpFetchText-'+sid), btn=document.getElementById('cpFetchBtn-'+sid);
+  var isRefetch=btn&&btn.dataset.refetch==='1';
+  var toFetch=isRefetch?newPgs:newPgs.filter(function(p){return !stored[p.url];});
+  if(!toFetch.length){ alert('所有页面已抓取，如需强制刷新请使用「重新抓取」'); return; }
+  if(progEl) progEl.style.display=''; if(btn){btn.disabled=true;btn.textContent='抓取中...';}
+  var total=toFetch.length, done=0, CONC=5, queue=toFetch.slice(), active=0;
+  function upd(){ if(textEl) textEl.textContent='正在抓取 '+done+' / '+total+' 个页面'; if(fillEl) fillEl.style.width=(total?Math.round(done/total*100):0)+'%'; }
+  function onDone(){ cpSaveDetails(domain,stored); var succ=Object.keys(stored).filter(function(k){return stored[k].fetched===true;}).length; var fail=Object.keys(stored).filter(function(k){return stored[k].fetched===false;}).length; if(btn){btn.disabled=false;btn.textContent='🔄 重新抓取 (成功'+succ+'/共'+(succ+fail)+')';btn.dataset.refetch='1';} if(textEl) textEl.textContent='完成！成功获取标题 '+succ+' 个，失败 '+fail+' 个（多为跨域限制，属正常现象）'; if(progEl) setTimeout(function(){progEl.style.display='none';},5000); var panelEl=document.getElementById('cp-sub-'+sid); if(panelEl) panelEl.innerHTML=cpBuildDomain(domain); }
+  function next(){ while(active<CONC&&queue.length){ (function(p){ active++; cpFetchOnePage(p.url).then(function(res){ stored[p.url]=res; done++; active--; upd(); next(); if(active===0&&queue.length===0) onDone(); }); })(queue.shift()); } }
+  upd(); next();
+}
+
+function cpFmt(n) {
+  if (n === null || n === undefined || (isNaN(n) && n !== 0)) return '—';
+  var abs = Math.abs(n);
+  if (abs >= 1e6) return (n/1e6).toFixed(1) + 'M';
+  if (abs >= 1e3) return (n/1e3).toFixed(1) + 'K';
+  return String(Math.round(n));
+}
+
+function cpSan(s) { return String(s||'').replace(/[^a-z0-9]/gi,'-').toLowerCase(); }
+
+function cpExtractDomain(filename) {
+  var base = filename.replace(/\.csv$/i,'').toLowerCase();
+  // Remove common Ahrefs export suffixes before extracting domain
+  var ahrSuffixes = ['-top-pages','-organic-positions','-crawled-pages','-subdomains','-allg','-all'];
+  for (var si=0; si<ahrSuffixes.length; si++) {
+    var si2 = base.indexOf(ahrSuffixes[si]);
+    if (si2 > 0) { base = base.substring(0, si2); break; }
+  }
+  // Also handle underscore separators (e.g. domain_20240101)
+  var ui = base.indexOf('_');
+  if (ui > 0) base = base.substring(0, ui);
+  return base;
+}
+
+function cpParseCSV(text) {
+  text = text.replace(/^﻿/,'');
+  var lines = text.split(/\r?\n/).filter(function(l){ return l.trim(); });
+  if (lines.length < 2) return [];
+  function fields(line) {
+    return line.split('\t').map(function(f){
+      f = f.trim();
+      if (f.charAt(0)==='"' && f.charAt(f.length-1)==='"') f = f.slice(1,-1);
+      return f.trim();
+    });
+  }
+  var pages = [];
+  for (var i=1; i<lines.length; i++) {
+    var f = fields(lines[i]);
+    if (!f[0]) continue;
+    function n(idx){ var v=parseFloat((f[idx]||'').replace(/,/g,'')); return isNaN(v)?0:v; }
+    pages.push({
+      url:f[0], status:f[1]||'', ur:n(2),
+      prevTraffic:n(3), currTraffic:n(4), trafficChange:n(5),
+      prevTrafficVal:n(6), currTrafficVal:n(7), trafficValChange:n(8),
+      currRD:n(9), prevKeywords:n(10), currKeywords:n(11), keywordsChange:n(12),
+      prevTopKw:f[13]||'', currTopKw:f[14]||'',
+      prevTopKwCountry:f[15]||'', currTopKwCountry:f[16]||'',
+      prevTopKwVol:n(17), currTopKwVol:n(18),
+      prevTopKwPos:n(19), currTopKwPos:n(20),
+      topKwPosChange:n(21), pageType:f[22]||''
+    });
+  }
+  return pages;
+}
+
+function cpInit() {
+  try {
+    if (cpLoadFromStorage()) cpRenderAll();
+  } catch(e) { cpData = null; }
+}
+
+function renderCompetitorPagesPanel() {
+  return '<div id="cpBody">'
+    + '<div id="cpUploadZone" style="padding:20px">'
+    + '<div class="cp-upload-zone" onclick="document.getElementById(\'cpFileInput\').click()"'
+    + ' ondragover="event.preventDefault();this.classList.add(\'drag\')"'
+    + ' ondragleave="this.classList.remove(\'drag\')"'
+    + ' ondrop="event.preventDefault();this.classList.remove(\'drag\');cpHandleFiles(event.dataTransfer.files)">'
+    + '<div style="font-size:36px;margin-bottom:14px">📂</div>'
+    + '<div style="font-weight:700;font-size:15px;margin-bottom:8px">上传竞品 Top Pages CSV 文件</div>'
+    + '<div style="font-size:12px;color:#aab;line-height:1.7">支持一次多选（Ahrefs Top Pages 导出格式，UTF-16）<br>'
+    + '文件名自动识别域名 · 可同时上传 Lynote.ai 自身数据</div>'
+    + '</div></div>'
+    + '<div id="cpContent" style="display:none;padding:20px"></div>'
+    + '</div>';
+}
+
+function cpHandleFiles(files) {
+  if (!files||!files.length) return;
+  var pending = {}, remaining = files.length;
+  Array.from(files).forEach(function(file) {
+    var domain = cpExtractDomain(file.name);
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      var pages = cpParseCSV(e.target.result);
+      if (pending[domain]) {
+        var seenUrls = {}; pending[domain].pages.forEach(function(p){ seenUrls[p.url]=1; });
+        pages.filter(function(p){ return !seenUrls[p.url]; }).forEach(function(p){ pending[domain].pages.push(p); });
+        pending[domain].exportedCount = pending[domain].pages.length;
+      } else {
+        pending[domain] = { pages:pages, exportedCount:pages.length, isLynote: domain.indexOf(LYNOTE_DOMAIN_PAT)!==-1 };
+      }
+      if (--remaining === 0) { cpPendingFiles = pending; cpShowDateModal(pending); }
+    };
+    reader.onerror = function() { if (--remaining === 0 && Object.keys(pending).length) { cpPendingFiles = pending; cpShowDateModal(pending); } };
+    reader.readAsText(file, 'utf-16');
+  });
+}
+
+function cpShowDateModal(pending) {
+  var saved = cpData || {};
+  var today = new Date().toISOString().slice(0,10);
+  var ago2m = new Date(new Date().setMonth(new Date().getMonth()-2)).toISOString().slice(0,10);
+  var cdEl = document.getElementById('cpCurrentDate');
+  var pdEl = document.getElementById('cpPrevDate');
+  if (cdEl) cdEl.value = saved.currentDate || today;
+  if (pdEl) pdEl.value = saved.prevDate || ago2m;
+  var savedCounts = saved.totalCounts || {};
+  var container = document.getElementById('cpTotalCountInputs');
+  if (container) {
+    container.innerHTML = Object.keys(pending).sort().map(function(d) {
+      var isQ = d.indexOf(QUILLBOT_PAT)!==-1;
+      var def = isQ ? QUILLBOT_ACTUAL : (savedCounts[d] || '');
+      return '<label style="font-size:12px;color:#555;display:block">' + esc(d) + '<br>'
+        + '<input type="number" data-domain="' + esc(d) + '" value="' + def + '" placeholder="留空=未知"'
+        + ' style="margin-top:3px;width:100%;padding:5px 8px;border:1px solid #dde1ea;border-radius:5px;font-size:12px;outline:none"></label>';
+    }).join('');
+  }
+  document.getElementById('cpDateModal').style.display = 'flex';
+}
+
+function cpConfirmUpload() {
+  var cd = (document.getElementById('cpCurrentDate')||{}).value||'';
+  var pd = (document.getElementById('cpPrevDate')||{}).value||'';
+  if (!cd||!pd) { alert('请填写数据日期'); return; }
+  var totalCounts = {};
+  document.querySelectorAll('#cpTotalCountInputs input[data-domain]').forEach(function(inp) {
+    var v = parseInt(inp.value); totalCounts[inp.dataset.domain] = isNaN(v)?null:v;
+  });
+  document.getElementById('cpDateModal').style.display = 'none';
+  if (!cpData) { try { cpLoadFromStorage(); } catch(e) {} }
+  if (!cpData) cpData = { currentDate:'', prevDate:'', totalCounts:{}, competitors:{} };
+  cpData.currentDate = cd;
+  cpData.prevDate = pd;
+  if (!cpData.totalCounts) cpData.totalCounts = {};
+  if (!cpData.competitors) cpData.competitors = {};
+  Object.keys(cpPendingFiles).forEach(function(domain) {
+    cpData.competitors[domain] = cpPendingFiles[domain];
+    if (totalCounts[domain] !== null) cpData.totalCounts[domain] = totalCounts[domain];
+  });
+  cpSaveToStorage();
+  cpPendingFiles = null; cpRenderAll();
+}
+
+function cpDomainStats(domain) {
+  var comp = cpData&&cpData.competitors&&cpData.competitors[domain]; if (!comp) return null;
+  var curr=0,prev=0,np=0,lp=0;
+  comp.pages.forEach(function(p){ curr+=p.currTraffic; prev+=p.prevTraffic; if(p.status==='New')np++; if(p.status==='Lost')lp++; });
+  return { currTotal:curr, prevTotal:prev, newPages:np, lostPages:lp, exportedCount:comp.exportedCount };
+}
+
+function cpMonthDiff(a, b) {
+  var da=new Date(a), db=new Date(b);
+  return Math.abs((da.getFullYear()-db.getFullYear())*12+(da.getMonth()-db.getMonth()));
+}
+
+var CP_COUNTRY_CN = {
+  'United States':'美国','United Kingdom':'英国','India':'印度','Brazil':'巴西','Germany':'德国',
+  'France':'法国','Canada':'加拿大','Australia':'澳大利亚','Japan':'日本','China':'中国',
+  'Mexico':'墨西哥','Spain':'西班牙','Italy':'意大利','Russia':'俄罗斯','South Korea':'韩国',
+  'Netherlands':'荷兰','Poland':'波兰','Turkey':'土耳其','Indonesia':'印度尼西亚','Thailand':'泰国',
+  'Vietnam':'越南','Philippines':'菲律宾','Argentina':'阿根廷','Colombia':'哥伦比亚','Chile':'智利',
+  'Peru':'秘鲁','Sweden':'瑞典','Norway':'挪威','Denmark':'丹麦','Finland':'芬兰',
+  'Portugal':'葡萄牙','Greece':'希腊','Czech Republic':'捷克','Hungary':'匈牙利',
+  'Romania':'罗马尼亚','Ukraine':'乌克兰','Pakistan':'巴基斯坦','Bangladesh':'孟加拉国',
+  'Nigeria':'尼日利亚','Egypt':'埃及','South Africa':'南非','Saudi Arabia':'沙特阿拉伯',
+  'United Arab Emirates':'阿联酋','Israel':'以色列','Singapore':'新加坡','Malaysia':'马来西亚',
+  'New Zealand':'新西兰','Switzerland':'瑞士','Austria':'奥地利','Belgium':'比利时',
+  'Taiwan':'台湾','Hong Kong':'香港','Czech Republic':'捷克','Slovakia':'斯洛伐克'
+};
+function cpCountryCN(c) { return c ? (CP_COUNTRY_CN[c] || c) : '—'; }
+
+function cpOpenEditDates() {
+  if (!cpData) return;
+  var cd = document.getElementById('cpEditCurrentDate');
+  var pd = document.getElementById('cpEditPrevDate');
+  if (cd) cd.value = cpData.currentDate || '';
+  if (pd) pd.value = cpData.prevDate || '';
+  document.getElementById('cpEditDatesModal').style.display = 'flex';
+}
+function cpSaveDates() {
+  var cd = (document.getElementById('cpEditCurrentDate')||{}).value || '';
+  var pd = (document.getElementById('cpEditPrevDate')||{}).value || '';
+  if (!cd || !pd) { alert('请填写两个日期'); return; }
+  cpData.currentDate = cd;
+  cpData.prevDate = pd;
+  cpSaveToStorage();
+  document.getElementById('cpEditDatesModal').style.display = 'none';
+  cpRenderAll();
+}
+
+function cpDeleteDomain(domain, event) {
+  if (event) event.stopPropagation();
+  if (!cpData || !cpData.competitors || !cpData.competitors[domain]) return;
+  if (!confirm('删除竞品「' + domain + '」的数据？')) return;
+  delete cpData.competitors[domain];
+  if (cpData.totalCounts) delete cpData.totalCounts[domain];
+  cpDeleteFromStorage(domain);
+  cpSaveToStorage();
+  if (cpActiveSub === domain) cpActiveSub = 'overview';
+  cpRenderAll();
+}
+
+function cpClearAll() {
+  if (!confirm('清空所有竞品数据？此操作不可恢复。')) return;
+  if (cpData && cpData.competitors) {
+    Object.keys(cpData.competitors).forEach(function(d){ try { localStorage.removeItem(cpDomainKey(d)); } catch(e){} });
+  }
+  cpData = null;
+  localStorage.removeItem(CP_INDEX_KEY);
+  localStorage.removeItem('competitor_pages_data');
+  var uz = document.getElementById('cpUploadZone');
+  var ct = document.getElementById('cpContent');
+  if (uz) uz.style.display = '';
+  if (ct) { ct.style.display = 'none'; ct.innerHTML = ''; }
+  cpActiveSub = 'overview';
+}
+
+function cpRenderAll() {
+  if (!cpData || !Object.keys(cpData.competitors||{}).length) {
+    var uz = document.getElementById('cpUploadZone'), ct = document.getElementById('cpContent');
+    if (uz) uz.style.display = '';
+    if (ct) { ct.style.display = 'none'; ct.innerHTML = ''; }
+    return;
+  }
+  var uz = document.getElementById('cpUploadZone'), ct = document.getElementById('cpContent');
+  if (uz) uz.style.display = 'none';
+  if (!ct) return;
+  ct.style.display = '';
+
+  var domains = Object.keys(cpData.competitors).sort(function(a,b){
+    var as=cpDomainStats(a),bs=cpDomainStats(b); return (bs?bs.currTotal:0)-(as?as.currTotal:0);
+  });
+
+  var months = cpMonthDiff(cpData.currentDate, cpData.prevDate);
+  var nextUpd = (function(){ var d=new Date(cpData.currentDate); d.setMonth(d.getMonth()+1); return d.toISOString().slice(0,10); })();
+
+  var infoBar = '<div class="cp-info-bar">'
+    + '<div style="font-size:13px;color:#555">📅 数据周期：<strong>' + esc(cpData.currentDate) + '</strong>'
+    + ' 对比 <strong>' + esc(cpData.prevDate) + '</strong>'
+    + (months ? '（约'+months+'个月）' : '') + '&nbsp;&nbsp;&nbsp;'
+    + '📌 下次更新：建议 <strong>' + nextUpd + '</strong> 左右</div>'
+    + '<div style="display:flex;gap:8px;align-items:center">'
+    + '<button class="btn btn-sm btn-outline" onclick="cpOpenEditDates()">✏️ 修改日期</button>'
+    + '<button class="btn btn-sm btn-outline" onclick="document.getElementById(\'cpFileInput\').click()">⬆ 添加 / 更新竞品数据</button>'
+    + '<button class="btn btn-sm btn-green" id="cpAllAiBtn" onclick="cpGenerateAllAI()">⚡ 全部分析</button>'
+    + '<button class="btn btn-sm btn-outline" style="color:#e53935;border-color:#fca5a5" onclick="cpClearAll()">🗑 清空所有</button>'
+    + '</div>'
+    + '</div>';
+
+  var subTabs = '<div class="cp-subtabs">'
+    + '<button class="cp-subtab' + (cpActiveSub==='overview'?' active':'') + '" data-sub="overview" onclick="cpSwitchSub(\'overview\')">📊 整体分析</button>';
+  domains.forEach(function(d) {
+    var isL = cpData.competitors[d].isLynote;
+    subTabs += '<button class="cp-subtab' + (cpActiveSub===d?' active':'') + '" data-sub="' + esc(d) + '" onclick="cpSwitchSub(\'' + esc(d) + '\')">'
+      + (isL?'🌟 ':'') + esc(d)
+      + ' <span class="cp-del-sub" onclick="cpDeleteDomain(\'' + esc(d) + '\',event)" title="删除该竞品">×</span>'
+      + '</button>';
+  });
+  subTabs += '</div>';
+
+  var panels = '<div id="cp-sub-overview" class="cp-panel' + (cpActiveSub==='overview'?' active':'') + '">'
+    + cpBuildOverview(domains) + '</div>';
+  domains.forEach(function(d) {
+    panels += '<div id="cp-sub-' + cpSan(d) + '" class="cp-panel' + (cpActiveSub===d?' active':'') + '">'
+      + cpBuildDomain(d) + '</div>';
+  });
+
+  ct.innerHTML = infoBar + subTabs + panels;
+}
+
+function cpSwitchSub(sub) {
+  cpActiveSub = sub;
+  document.querySelectorAll('.cp-subtab').forEach(function(b){ b.classList.toggle('active', b.dataset.sub===sub); });
+  document.querySelectorAll('.cp-panel').forEach(function(p){
+    var tid = sub==='overview' ? 'cp-sub-overview' : 'cp-sub-'+cpSan(sub);
+    p.classList.toggle('active', p.id===tid);
+  });
+}
+
+function cpBuildOverview(domains) {
+  var sorted = domains.slice().sort(function(a,b){ return (cpDomainStats(b)||{currTotal:0}).currTotal-(cpDomainStats(a)||{currTotal:0}).currTotal; });
+
+  var tableRows = sorted.map(function(d) {
+    var s=cpDomainStats(d), comp=cpData.competitors[d];
+    var isL=comp.isLynote, isQ=d.indexOf(QUILLBOT_PAT)!==-1;
+    var diff=s.currTotal-s.prevTotal;
+    var pct=s.prevTotal?(diff/s.prevTotal*100).toFixed(1):'—';
+    var chgCls=diff>0?'cp-win':diff<0?'cp-loss':'cp-flat';
+    var tc=(cpData.totalCounts||{})[d];
+    var totalAnnot = isQ
+      ? '已导出 '+QUILLBOT_EXPORT+' / 实际约 '+cpFmt(QUILLBOT_ACTUAL)+'<span class="cp-warn">数据不完整</span>'
+      : s.exportedCount+' 页';
+    return '<tr' + (isL?' class="cp-lynote-row"':'') + '>'
+      + '<td><strong>'+esc(d)+'</strong>'+(isL?' 🌟':'')+'</td>'
+      + '<td style="font-size:12px">'+totalAnnot+'</td>'
+      + '<td style="text-align:right">'+cpFmt(s.prevTotal)+'</td>'
+      + '<td style="text-align:right;font-weight:600">'+cpFmt(s.currTotal)+'</td>'
+      + '<td style="text-align:right" class="'+chgCls+'">'+(diff>=0?'+':'')+cpFmt(diff)+'</td>'
+      + '<td style="text-align:right" class="'+chgCls+'">'+(pct!=='—'?(diff>=0?'+':'')+pct+'%':pct)+'</td>'
+      + '<td style="text-align:right;color:#0cad5c;font-weight:600">'+s.newPages+'</td>'
+      + '<td style="text-align:right;color:#e53935;font-weight:600">'+s.lostPages+'</td>'
+      + '</tr>';
+  }).join('');
+
+  var ovTable = '<div class="table-card" style="margin-bottom:16px"><div class="table-header">'
+    + '<h3>竞品流量全景对比</h3><span class="meta">'+sorted.length+' 个域名</span></div>'
+    + '<div style="overflow-x:auto"><table><thead><tr>'
+    + '<th>域名</th><th>总页面数</th><th style="text-align:right">上次流量</th>'
+    + '<th style="text-align:right">当前流量</th><th style="text-align:right">变化</th>'
+    + '<th style="text-align:right">变化%</th><th style="text-align:right">新增页</th>'
+    + '<th style="text-align:right">丢失页</th></tr></thead>'
+    + '<tbody>'+tableRows+'</tbody></table></div></div>';
+
+  var withPrev=sorted.filter(function(d){return (cpDomainStats(d)||{}).prevTotal>0;});
+  var growers=withPrev.slice().sort(function(a,b){var as=cpDomainStats(a),bs=cpDomainStats(b);return (bs.currTotal-bs.prevTotal)-(as.currTotal-as.prevTotal);}).slice(0,5);
+  var fallers=withPrev.slice().sort(function(a,b){var as=cpDomainStats(a),bs=cpDomainStats(b);return (as.currTotal-as.prevTotal)-(bs.currTotal-bs.prevTotal);}).slice(0,5);
+  function t5item(d){
+    var s=cpDomainStats(d),diff=s.currTotal-s.prevTotal,pct=s.prevTotal?(diff/s.prevTotal*100).toFixed(1):'—';
+    var cls=diff>0?'cp-win':'cp-loss';
+    return '<div class="cp-top5-item"><span>'+esc(d)+'</span>'
+      +'<span class="'+cls+'">'+(diff>=0?'+':'')+cpFmt(diff)+(pct!=='—'?' ('+pct+'%)':'')+'</span></div>';
+  }
+  var top5Grid='<div class="cp-top5-grid">'
+    +'<div class="cp-top5-card"><div class="cp-top5-title">🚀 流量增长 Top 5</div>'+growers.map(t5item).join('')+'</div>'
+    +'<div class="cp-top5-card"><div class="cp-top5-title">📉 流量下滑 Top 5</div>'+fallers.map(t5item).join('')+'</div>'
+    +'</div>';
+
+  var PER_DOMAIN=3;
+  var allNew=[];
+  sorted.forEach(function(d){
+    var domPgs=cpData.competitors[d].pages.filter(function(p){return p.status==='New'&&p.currTraffic>0;})
+      .slice().sort(function(a,b){return b.currTraffic-a.currTraffic;})
+      .slice(0,PER_DOMAIN);
+    domPgs.forEach(function(p){allNew.push({domain:d,page:p});});
+  });
+  var newRows='';var seq=0;var prevDom=null;
+  for(var ni=0;ni<allNew.length;ni++){
+    var item=allNew[ni],p=item.page,slug=p.url.replace(/^https?:\/\/[^\/]+/,'')||'/';
+    seq++;
+    var isNewDom=item.domain!==prevDom;
+    var borderStyle=isNewDom&&prevDom!==null?'border-top:2px solid #e8eaf0':'';
+    var domCell=isNewDom?'<td style="font-size:12px;white-space:nowrap;color:#444;font-weight:600;'+borderStyle+'">'+esc(item.domain)+'</td>'
+      :'<td style="'+borderStyle+'"></td>';
+    newRows+='<tr>'
+      +'<td style="color:#aab;font-size:12px;width:28px;'+borderStyle+'">'+seq+'</td>'
+      +domCell
+      +'<td class="rk-url" style="'+borderStyle+'"><a href="'+esc(p.url)+'" target="_blank">'+esc(slug.length>55?slug.slice(0,52)+'…':slug)+'</a></td>'
+      +'<td style="text-align:right;font-weight:600;'+borderStyle+'">'+cpFmt(p.currTraffic)+'</td>'
+      +'<td style="font-size:12px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'+borderStyle+'">'+esc(p.currTopKw||'—')+'</td>'
+      +'<td style="font-size:12px;'+borderStyle+'">'+esc(cpCountryCN(p.currTopKwCountry))+'</td>'
+      +'<td style="text-align:right;font-size:12px;'+borderStyle+'">'+(p.topKwPosChange>0?'<span class="cp-win">+'+p.topKwPosChange+'</span>':p.topKwPosChange<0?'<span class="cp-loss">'+p.topKwPosChange+'</span>':'—')+'</td>'
+      +'</tr>';
+    prevDom=item.domain;
+  }
+  if(!newRows)newRows='<tr><td colspan="7" class="empty">暂无新增页面数据</td></tr>';
+  var newTable='<div class="table-card" style="margin-bottom:16px"><div class="table-header">'
+    +'<h3>各竞品新增页面 Top '+PER_DOMAIN+'</h3><span class="meta">每个竞品取流量最高的 '+PER_DOMAIN+' 个新增页面</span></div>'
+    +'<div style="font-size:11px;color:#888;padding:6px 16px 4px;border-bottom:1px solid #f0f0f5">口径：上期自然搜索流量为 0、本期首次有流量的页面 &nbsp;·&nbsp; 流量 = Ahrefs 估算自然搜索月访问量</div>'
+    +'<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>域名</th><th>URL</th>'
+    +'<th style="text-align:right">当前流量</th><th>顶部关键词</th><th>国家</th><th style="text-align:right">排名变化</th>'
+    +'</tr></thead><tbody>'+newRows+'</tbody></table></div></div>';
+
+  var aiSection='<div class="ai-card" style="margin-bottom:16px">'
+    +'<div class="ai-card-header"><div class="ai-card-title">✨ AI 整体分析报告 <span class="ai-badge">GPT-4o</span></div>'
+    +'<button class="btn btn-sm btn-green" id="cpOverallAiBtn" onclick="cpGenerateOverallAI()">✨ 生成整体分析</button></div>'
+    +'<div class="ai-body loading" id="cpOverallAiBody">点击「✨ 生成整体分析」分析所有竞品与 Lynote 的相对位置及策略建议</div>'
+    +'</div>';
+
+  return aiSection + ovTable + top5Grid + newTable;
+}
+
+function cpBuildDomain(domain) {
+  var comp=cpData.competitors[domain], s=cpDomainStats(domain);
+  var isL=comp.isLynote, isQ=domain.indexOf(QUILLBOT_PAT)!==-1;
+  var diff=s.currTotal-s.prevTotal, pct=s.prevTotal?(diff/s.prevTotal*100).toFixed(1):null;
+  var chgCls=diff>0?'cp-win':diff<0?'cp-loss':'cp-flat';
+  var tc=(cpData.totalCounts||{})[domain];
+
+  var infoHtml='<div class="cp-domain-info">';
+  if (isQ) infoHtml+='⚠️ 已导出 <strong>'+QUILLBOT_EXPORT.toLocaleString()+'</strong> / 实际约 <strong>'+QUILLBOT_ACTUAL.toLocaleString()+'</strong> 个页面（仅展示流量 Top 3000）<span class="cp-warn">数据不完整，仅为抽样</span>';
+  else infoHtml+='📄 总页面数：<strong>'+s.exportedCount+'</strong> 个（全量导出）';
+  infoHtml+='</div>';
+
+  var cards='<div class="cp-ov-grid">'
+    +'<div class="cp-card"><div class="cp-card-label">当前流量</div><div class="cp-card-val">'+cpFmt(s.currTotal)+'</div><div class="cp-card-sub">上期：'+cpFmt(s.prevTotal)+'</div></div>'
+    +'<div class="cp-card"><div class="cp-card-label">流量变化</div><div class="cp-card-val '+chgCls+'">'+(diff>=0?'+':'')+cpFmt(diff)+'</div><div class="cp-card-sub">'+(pct!==null?(diff>=0?'+':'')+pct+'%':'—')+'</div></div>'
+    +'<div class="cp-card"><div class="cp-card-label">新增页面</div><div class="cp-card-val cp-win">'+s.newPages+'</div><div class="cp-card-sub">Status = New</div></div>'
+    +'<div class="cp-card"><div class="cp-card-label">丢失页面</div><div class="cp-card-val cp-loss">'+s.lostPages+'</div><div class="cp-card-sub">Status = Lost</div></div>'
+    +'</div>';
+
+  var top20=comp.pages.filter(function(p){return p.status!=='Lost';})
+    .slice().sort(function(a,b){return b.currTraffic-a.currTraffic;}).slice(0,20);
+  var t20rows=top20.map(function(p){
+    var d=p.currTraffic-p.prevTraffic, cls=d>0?'cp-win':d<0?'cp-loss':'cp-flat';
+    var slug=p.url.replace(/^https?:\/\/[^\/]+/,'')||'/';
+    var stHtml=p.status==='New'?'<span class="cp-status-new">New</span>':p.status==='Lost'?'<span class="cp-status-lost">Lost</span>':'';
+    return '<tr><td class="rk-url"><a href="'+esc(p.url)+'" target="_blank">'+esc(slug.length>65?slug.slice(0,62)+'…':slug)+'</a></td>'
+      +'<td>'+stHtml+'</td>'
+      +'<td style="text-align:right;font-weight:600">'+cpFmt(p.currTraffic)+'</td>'
+      +'<td style="text-align:right" class="'+cls+'">'+(d>=0?'+':'')+cpFmt(d)+'</td>'
+      +'<td style="font-size:12px;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(p.currTopKw||'—')+'</td>'
+      +'<td style="font-size:12px">'+esc(cpCountryCN(p.currTopKwCountry))+'</td>'
+      +'<td style="text-align:right;font-size:12px">'+(p.currTopKwVol?cpFmt(p.currTopKwVol):'—')+'</td>'
+      +'<td style="text-align:right;font-size:12px">'+(p.currTopKwPos||'—')+'</td>'
+      +'<td style="text-align:right;font-size:12px">'+(p.topKwPosChange>0?'<span class="cp-win">+'+p.topKwPosChange+'</span>':p.topKwPosChange<0?'<span class="cp-loss">'+p.topKwPosChange+'</span>':'—')+'</td>'
+      +'</tr>';
+  }).join('')||'<tr><td colspan="9" class="empty">无数据</td></tr>';
+  var t20Table='<div class="table-card" style="margin-bottom:16px"><div class="table-header"><h3>流量 Top 20 页面</h3><span class="meta">按当前流量排序</span></div>'
+    +'<div style="overflow-x:auto"><table><thead><tr><th>URL</th><th>状态</th>'
+    +'<th style="text-align:right">当前流量</th><th style="text-align:right">变化</th>'
+    +'<th>顶部关键词</th><th>国家</th><th style="text-align:right;cursor:help" title="热门关键词的月预估搜索量。此数值取决于所选流量统计模式：月度模式或平均模式。">搜索量 ⓘ</th><th style="text-align:right">排名</th><th style="text-align:right">排名变化</th>'
+    +'</tr></thead><tbody>'+t20rows+'</tbody></table></div></div>';
+
+  var newPgs=comp.pages.filter(function(p){return p.status==='New'&&p.currTraffic>0;})
+    .slice().sort(function(a,b){return b.currTraffic-a.currTraffic;});
+  var sid=cpSan(domain);
+  var storedDet=cpGetStoredDetails(domain), fetchedCnt=Object.keys(storedDet).length;
+  var fetchedSucc=Object.keys(storedDet).filter(function(k){return storedDet[k].fetched===true;}).length;
+  var fetchedFail=Object.keys(storedDet).filter(function(k){return storedDet[k].fetched===false;}).length;
+  var npRows=newPgs.map(function(p){
+    var slug=p.url.replace(/^https?:\/\/[^\/]+/,'')||'/';
+    var det=storedDet[p.url]||{};
+    var titleHtml=det.fetched===true?(det.title?esc(det.title.length>55?det.title.slice(0,52)+'…':det.title):'<span style="color:#ccc">无标题</span>'):det.fetched===false?'<span style="color:#f87171;font-size:11px">无法访问（跨域限制）</span>':'<span style="color:#ccc;font-size:11px">—</span>';
+    return '<tr>'
+      +'<td class="rk-url"><a href="'+esc(p.url)+'" target="_blank">'+esc(slug.length>65?slug.slice(0,62)+'…':slug)+'</a></td>'
+      +'<td style="text-align:right;font-weight:600">'+cpFmt(p.currTraffic)+'</td>'
+      +'<td style="text-align:right" class="cp-win">+'+cpFmt(p.currTraffic)+'</td>'
+      +'<td style="font-size:12px;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(p.currTopKw||'—')+'</td>'
+      +'<td style="font-size:12px">'+esc(cpCountryCN(p.currTopKwCountry))+'</td>'
+      +'<td style="text-align:right;font-size:12px">'+(p.currTopKwVol?cpFmt(p.currTopKwVol):'—')+'</td>'
+      +'<td style="text-align:right;font-size:12px">'+(p.currTopKwPos||'—')+'</td>'
+      +'<td style="text-align:right;font-size:12px">'+(p.topKwPosChange>0?'<span class="cp-win">+'+p.topKwPosChange+'</span>':p.topKwPosChange<0?'<span class="cp-loss">'+p.topKwPosChange+'</span>':'—')+'</td>'
+      +'<td style="font-size:12px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+titleHtml+'</td>'
+      +'</tr>';
+  }).join('')||'<tr><td colspan="9" class="empty">无新增页面</td></tr>';
+  var fetchSummary=fetchedCnt>0?'<div style="font-size:11px;color:#555;margin-bottom:8px">抓取结果：成功 <strong style="color:#16a34a">'+fetchedSucc+'</strong> 个，失败 <strong style="color:#ef4444">'+fetchedFail+'</strong> 个（多为跨域限制，属正常现象）</div>':'';
+  var corsNote=fetchedCnt===0?'<div style="font-size:11px;color:#aab;line-height:1.6;margin-bottom:8px">⚠️ 浏览器直接抓取受跨域（CORS）限制，大多数网站会拒绝，失败率通常较高。标题数据仅供参考，不影响主要流量数据。若需完整标题，建议手动查看或后续用服务端方案解决。</div>':'';
+  var npFetchBtn='<div style="margin-bottom:12px">'
+    +'<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">'
+    +'<button class="btn btn-sm btn-outline" id="cpFetchBtn-'+sid+'"'+(fetchedCnt>0?' data-refetch="1"':'')
+    +' onclick="cpFetchDomain(\''+esc(domain)+'\')">'+( fetchedCnt>0?'🔄 重新抓取 (成功'+fetchedSucc+'/共'+fetchedCnt+'页)':'🔍 尝试抓取页面标题')+'</button>'
+    +'<span style="font-size:11px;color:#aab">浏览器直接抓取，成功率受跨域限制影响</span></div>'
+    +fetchSummary+corsNote
+    +'<div id="cpFetchProg-'+sid+'" style="display:none" class="cp-fetch-progress">'
+    +'<div id="cpFetchText-'+sid+'">准备中...</div>'
+    +'<div class="cp-progress-bar"><div id="cpFetchFill-'+sid+'" class="cp-progress-fill" style="width:0%"></div></div></div>'
+    +'</div>';
+  var npTable='<div class="table-card" style="margin-bottom:16px"><div class="table-header">'
+    +'<h3>🆕 新增页面（'+newPgs.length+' 个有流量）</h3><span class="meta">按流量排序</span></div>'
+    +'<div style="font-size:11px;color:#888;padding:6px 16px 4px;border-bottom:1px solid #f0f0f5">口径：上期自然搜索流量为 0、本期首次有流量的页面 · 流量 = Ahrefs 估算自然搜索月访问量</div>'
+    +'<div style="padding:12px 16px">'+npFetchBtn
+    +'<div style="overflow-x:auto"><table><thead><tr>'
+    +'<th>URL</th><th style="text-align:right">当前流量</th><th style="text-align:right">变化</th>'
+    +'<th>顶部关键词</th><th>国家</th><th style="text-align:right;cursor:help" title="热门关键词的月预估搜索量。此数值取决于所选流量统计模式：月度模式或平均模式。">搜索量 ⓘ</th>'
+    +'<th style="text-align:right">排名</th><th style="text-align:right">排名变化</th><th>页面标题</th>'
+    +'</tr></thead><tbody>'+npRows+'</tbody></table></div>'
+    +'</div></div>';
+
+  var decl=comp.pages.filter(function(p){return p.prevTraffic>0&&p.status!=='New';})
+    .slice().sort(function(a,b){return (a.currTraffic-a.prevTraffic)-(b.currTraffic-b.prevTraffic);}).slice(0,10);
+  var declRows=decl.map(function(p){
+    var d=p.currTraffic-p.prevTraffic, pct=p.prevTraffic?(d/p.prevTraffic*100).toFixed(1):'—';
+    var slug=p.url.replace(/^https?:\/\/[^\/]+/,'')||'/';
+    return '<tr><td class="rk-url"><a href="'+esc(p.url)+'" target="_blank">'+esc(slug.length>70?slug.slice(0,67)+'…':slug)+'</a></td>'
+      +'<td style="text-align:right">'+cpFmt(p.prevTraffic)+'</td>'
+      +'<td style="text-align:right;font-weight:600">'+cpFmt(p.currTraffic)+'</td>'
+      +'<td style="text-align:right" class="cp-loss">'+cpFmt(d)+(pct!=='—'?' ('+pct+'%)':'')+'</td>'
+      +'<td style="font-size:12px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(p.currTopKw||p.prevTopKw||'—')+'</td>'
+      +'</tr>';
+  }).join('')||'<tr><td colspan="5" class="empty">无下滑数据</td></tr>';
+  var declTable='<div class="table-card" style="margin-bottom:16px"><div class="table-header">'
+    +'<h3>📉 流量下滑 Top 10</h3><span class="meta">按跌幅排序</span></div>'
+    +'<div style="overflow-x:auto"><table><thead><tr><th>URL</th>'
+    +'<th style="text-align:right">上次流量</th><th style="text-align:right">当前流量</th>'
+    +'<th style="text-align:right">变化</th><th>顶部关键词</th>'
+    +'</tr></thead><tbody>'+declRows+'</tbody></table></div></div>';
+
+  var aiLabel=isL?'分析 Lynote.ai 自身表现':'分析该竞品';
+  var safeId=cpSan(domain);
+  var aiSection='<div class="ai-card" style="margin-bottom:16px"><div class="ai-card-header">'
+    +'<div class="ai-card-title">✨ AI 分析 <span class="ai-badge">GPT-4o</span></div>'
+    +'<button class="btn btn-sm btn-green" id="cpAiBtn-'+safeId+'" onclick="cpGenerateAI(\''+esc(domain)+'\')">✨ '+aiLabel+'</button>'
+    +'</div><div class="ai-body loading" id="cpAiBody-'+safeId+'">点击按钮生成 AI 分析（300-350字，按【核心动作】【新增页面解读】【与Lynote的关联】【建议动作】四部分输出）</div></div>';
+
+  return aiSection + infoHtml + cards + t20Table + npTable + declTable;
+}
+
+function cpGenerateAI(domain) {
+  var comp=cpData&&cpData.competitors&&cpData.competitors[domain]; if(!comp) return;
+  var sid=cpSan(domain), btn=document.getElementById('cpAiBtn-'+sid), el=document.getElementById('cpAiBody-'+sid);
+  var isL=comp.isLynote, s=cpDomainStats(domain);
+  if(btn){btn.disabled=true;btn.textContent='生成中...';}
+  if(el){el.className='ai-body loading';el.textContent='正在分析中，请稍候…';}
+  var diff=s.currTotal-s.prevTotal, pct=s.prevTotal?(diff/s.prevTotal*100).toFixed(1):'—';
+  var top10=comp.pages.filter(function(p){return p.status!=='Lost';}).sort(function(a,b){return b.currTraffic-a.currTraffic;}).slice(0,10);
+  var t10str=top10.map(function(p){var sl=p.url.replace(/^https?:\/\/[^\/]+/,'')||'/';return '  '+sl.slice(0,55)+' | 流量:'+cpFmt(p.currTraffic)+' | 词:'+(p.currTopKw||'—')+' (国家:'+(p.currTopKwCountry||'数据缺失')+')';}).join('\n');
+  var newPgs=comp.pages.filter(function(p){return p.status==='New'&&p.currTraffic>0;}).sort(function(a,b){return b.currTraffic-a.currTraffic;});
+  var decl=comp.pages.filter(function(p){return p.prevTraffic>0&&p.status!=='New';}).sort(function(a,b){return (a.currTraffic-a.prevTraffic)-(b.currTraffic-b.prevTraffic);}).slice(0,5);
+  var declStr=decl.map(function(p){var sl=p.url.replace(/^https?:\/\/[^\/]+/,'')||'/';var d=p.currTraffic-p.prevTraffic;return '  '+sl.slice(0,55)+' | 跌幅:'+cpFmt(d)+' | 词:'+(p.currTopKw||p.prevTopKw||'数据缺失');}).join('\n')||'  无';
+  var aiStored=cpGetStoredDetails(domain);
+  var hasFetch=Object.keys(aiStored).length>0;
+  var totalNewTraffic=newPgs.reduce(function(sum,p){return sum+p.currTraffic;},0);
+  var fetchNote=hasFetch?'（部分页面已获取标题，见「标题」字段）':'（未抓取页面标题，仅凭URL路径和关键词判断）';
+  var npRawStr=newPgs.slice(0,20).map(function(p){
+    var sl=p.url.replace(/^https?:\/\/[^\/]+/,'')||'/';
+    var det=aiStored[p.url]||{};
+    var titlePart=(det.fetched===true&&det.title)?' 标题:「'+det.title.slice(0,60)+'」':'';
+    return '  '+sl.slice(0,60)+' | 流量:'+cpFmt(p.currTraffic)+' | 词:'+(p.currTopKw||'—')+' | 国:'+(p.currTopKwCountry||'—')+' | 搜索量:'+(p.currTopKwVol?cpFmt(p.currTopKwVol):'—')+' | 排名:'+(p.currTopKwPos||'—')+titlePart;
+  }).join('\n')+(newPgs.length>20?'\n  ...（另有'+(newPgs.length-20)+'个新增页面流量较低，已省略）':'');
+  var npRawStrFull=npRawStr||'  无';
+  var prompt;
+  if (isL) {
+    var allDs=Object.keys(cpData.competitors).filter(function(d){return !cpData.competitors[d].isLynote;});
+    var avgT=allDs.length?allDs.reduce(function(sum,d){return sum+cpDomainStats(d).currTotal;},0)/allDs.length:0;
+    var lRank=Object.keys(cpData.competitors).sort(function(a,b){return cpDomainStats(b).currTotal-cpDomainStats(a).currTotal;}).indexOf(domain)+1;
+    var totalDomains=Object.keys(cpData.competitors).length;
+    prompt='你是SEO竞品分析专家，基于以下数据分析 Lynote.ai 自身表现，严格按四个部分输出，每部分用【】标题，禁止空泛表述，每个结论必须带具体数字：\n\n'
+      +'数据周期：'+cpData.prevDate+' → '+cpData.currentDate+'\n'
+      +'当前流量：'+cpFmt(s.currTotal)+'，上期：'+cpFmt(s.prevTotal)+'，变化：'+(diff>=0?'+':'')+cpFmt(diff)+'（'+(pct!=='—'?pct+'%':'数据缺失')+'）\n'
+      +'有流量新增页共 '+newPgs.length+' 个，合计带来自然流量 '+cpFmt(totalNewTraffic)+'；丢失页：'+s.lostPages+'；流量排名：第 '+lRank+' / '+totalDomains+'，竞品平均流量：'+cpFmt(Math.round(avgT))+'\n\n'
+      +'【流量 Top10 页面】\n'+t10str+'\n\n'
+      +'【新增页面原始数据（按流量排序，最多20条）】'+fetchNote+'\n'+npRawStrFull+'\n\n'
+      +'【下滑页面 Top5】\n'+declStr+'\n\n'
+      +'请严格按以下四个部分输出，每个结论必须带具体数字，总字数350-400字，每部分之间空一行：\n\n'
+      +'【核心动作】一句话说清本期最大变化：变化的页面URL+流量数字（K/M）+变化百分号。迁移/重构须明确指出，不可描述为普通流量波动。\n\n'
+      +'【新增页面解读】你会看到本期所有有流量的新增页面原始数据（URL、流量、关键词、国家，如有标题也会标注）。请你：\n'
+      +'① 整体概况（一句话）：这批新增页面里，大致有多少是产品功能相关、多少是内容营销/博客类、多少是标准站点页（隐私/登录等）、多少看起来是蹭热点或与产品无关的长尾内容。仅凭URL路径、关键词、标题自行判断，给出大致比例即可，不要求精确。\n'
+      +'② 已起量排行：列出流量最高的3-5个新增页面，每条说明：URL路径 | 流量 | 判断是什么类型的页面 | 目标市场 | 反映了什么策略。\n'
+      +'③ 热点蹭流（若有）：如发现某页面明显是蹭时事热点、影视书籍角色名等与产品无关的内容，明确指出"这个页面在蹭XX热点，与产品功能无关"。若无此类页面，跳过此段。\n'
+      +'所有判断必须基于提供的实际数据，不能编造。\n\n'
+      +'【相对竞品的位置】Lynote流量排第'+lRank+'/'+totalDomains+'名，说明增速与竞品平均水平（'+cpFmt(Math.round(avgT))+'）的对比，表现差于平均时必须明确指出差距数字。\n\n'
+      +'【建议动作】1-2条具体可执行建议，必须包含：具体市场/语言/关键词/页面类型，不说"关注市场变化"之类空话。\n\n'
+      +'数据缺失时明确说"数据缺失"，不编造，不模糊处理。';
+  } else {
+    prompt='你是SEO竞品分析专家，基于以下数据生成分析，严格按四个部分输出，每部分用【】标题，禁止空泛表述，每个结论必须带具体数字：\n\n'
+      +'域名：'+domain+'  |  数据周期：'+cpData.prevDate+' → '+cpData.currentDate+'\n'
+      +'整体：当前流量 '+cpFmt(s.currTotal)+'，上期 '+cpFmt(s.prevTotal)+'，变化 '+(diff>=0?'+':'')+cpFmt(diff)+'（'+(pct!=='—'?pct+'%':'数据缺失')+'）\n'
+      +'有流量新增页共 '+newPgs.length+' 个，合计带来自然流量 '+cpFmt(totalNewTraffic)+'；丢失页：'+s.lostPages+'\n\n'
+      +'【新增页面原始数据（按流量排序，最多20条）】'+fetchNote+'\n'+npRawStrFull+'\n\n'
+      +'【下滑页面 Top5】\n'+declStr+'\n\n'
+      +'【流量 Top10 页面】\n'+t10str+'\n\n'
+      +'请严格按以下四个部分输出，每部分用【】标题，每个结论必须带具体数字，总字数350-400字，每部分之间空一行：\n\n'
+      +'【核心动作】一句话说清本期最大变化：变化的页面URL+流量数字（K/M）+变化百分号。迁移/重构须明确指出，不可描述为普通流量波动。\n\n'
+      +'【新增页面解读】你会看到该竞品本期所有有流量的新增页面原始数据（URL、流量、关键词、国家，如有标题也会标注）。请你：\n'
+      +'① 整体概况（一句话）：这批新增页面里，大致有多少是产品功能相关、多少是内容营销/博客类、多少是标准站点页（隐私/登录等）、多少看起来是蹭热点或与产品无关的长尾内容。仅凭URL路径、关键词、标题自行判断，给出大致比例即可，不要求精确。\n'
+      +'② 已起量排行：列出流量最高的3-5个新增页面，每条说明：URL路径 | 流量 | 判断是什么类型的页面 | 目标市场 | 反映了什么策略。\n'
+      +'③ 热点蹭流（若有）：如发现某页面明显是蹭时事热点、影视书籍角色名等与产品无关的内容，明确指出"这个页面在蹭XX热点，与产品功能无关"。若无此类页面，跳过此段。\n'
+      +'所有判断必须基于提供的实际数据，不能编造。\n\n'
+      +'【与Lynote的关联】基于新增页面中涉及产品功能的内容（AI检测、人工化、转录、摘要、多语言扩张等），判断是否抢占了Lynote目标关键词或市场，给出威胁等级（高/中/低）+具体理由。若新增页面均为内容营销页或标准页，明确说"扩张方向与Lynote核心业务不重合，威胁较低"。\n\n'
+      +'【建议动作】1-2条具体可执行建议，必须包含：具体市场/语言/关键词/页面类型，不说"关注市场变化"之类空话。\n\n'
+      +'数据缺失时明确说"数据缺失"，不编造，不模糊处理。';
+  }
+  var aiLabel=isL?'分析 Lynote.ai 自身表现':'分析该竞品';
+  return fetch('/api/summary',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fullPrompt:prompt})})
+    .then(function(r){return r.json();})
+    .then(function(d){if(el){el.className='ai-body';el.textContent=d.summary||d.error||'无结果';}})
+    .catch(function(e){if(el){el.className='ai-body';el.textContent='⚠️ 生成失败：'+e.message;}})
+    .finally(function(){if(btn){btn.disabled=false;btn.textContent='✨ '+aiLabel;}});
+}
+
+function cpGenerateAllAI() {
+  if (!cpData || !cpData.competitors) return;
+  var allBtn = document.getElementById('cpAllAiBtn');
+  var domains = Object.keys(cpData.competitors).sort(function(a,b){
+    return (cpDomainStats(b)||{currTotal:0}).currTotal - (cpDomainStats(a)||{currTotal:0}).currTotal;
+  });
+  var total = domains.length, done = 0;
+  function setLabel(t) { if (allBtn) allBtn.textContent = t; }
+  if (allBtn) allBtn.disabled = true;
+  setLabel('分析中 0/' + total + '…');
+  var chain = Promise.resolve();
+  domains.forEach(function(domain) {
+    chain = chain.then(function() {
+      done++;
+      setLabel('分析中 ' + done + '/' + total + '…');
+      var p = cpGenerateAI(domain);
+      return p instanceof Promise ? p : Promise.resolve();
+    });
+  });
+  chain.then(function() {
+    setLabel('⚡ 全部分析');
+    if (allBtn) allBtn.disabled = false;
+  }).catch(function() {
+    setLabel('⚡ 全部分析');
+    if (allBtn) allBtn.disabled = false;
+  });
+}
+
+function cpGenerateOverallAI() {
+  var btn=document.getElementById('cpOverallAiBtn'),el=document.getElementById('cpOverallAiBody');
+  if(btn){btn.disabled=true;btn.textContent='生成中...';}
+  if(el){el.className='ai-body loading';el.textContent='正在分析中，请稍候…';}
+  var domains=Object.keys(cpData.competitors).sort(function(a,b){return cpDomainStats(b).currTotal-cpDomainStats(a).currTotal;});
+  var lynDomain=domains.find(function(d){return cpData.competitors[d].isLynote;});
+  var lRank=lynDomain?domains.indexOf(lynDomain)+1:'未知';
+  var growthRank=lynDomain?Object.keys(cpData.competitors).sort(function(a,b){
+    var as=cpDomainStats(a),bs=cpDomainStats(b);
+    var ap=as.prevTotal?(as.currTotal-as.prevTotal)/as.prevTotal:0;
+    var bp=bs.prevTotal?(bs.currTotal-bs.prevTotal)/bs.prevTotal:0;
+    return bp-ap;
+  }).indexOf(lynDomain)+1:'未知';
+  var domainSummaries=domains.map(function(d){
+    var comp=cpData.competitors[d], s=cpDomainStats(d);
+    var diff=s.currTotal-s.prevTotal, pct=s.prevTotal?(diff/s.prevTotal*100).toFixed(1):'—';
+    var newPgsD=comp.pages.filter(function(p){return p.status==='New'&&p.currTraffic>0;}).sort(function(a,b){return b.currTraffic-a.currTraffic;});
+    var storedD=cpGetStoredDetails(d);
+    // Check Lynote core keyword hits in all new pages (URL + title + top keyword)
+    var lynoteHits=[];
+    newPgsD.forEach(function(p){
+      var det=storedD[p.url]||{};
+      var pathL=(p.url||'').toLowerCase(), tl=(det.title||'').toLowerCase(), kwL=(p.currTopKw||'').toLowerCase();
+      LYNOTE_CORE_KWS.forEach(function(kw){
+        var kwSlug=kw.replace(/\s+/g,'-'), kwNS=kw.replace(/\s+/g,'');
+        if(pathL.indexOf(kwSlug)!==-1||pathL.indexOf(kwNS)!==-1||tl.indexOf(kw)!==-1||kwL.indexOf(kw)!==-1){
+          var slug=p.url.replace(/^https?:\/\/[^\/]+/,'')||'/'; lynoteHits.push(kw+'('+slug.slice(0,30)+')');
+        }
+      });
+    });
+    var top3new=newPgsD.slice(0,3).map(function(p){
+      var det=storedD[p.url]||{};
+      var sl=p.url.replace(/^https?:\/\/[^\/]+/,'')||'/';
+      return '    '+sl.slice(0,50)+' 流量:'+cpFmt(p.currTraffic)+' 词:'+(p.currTopKw||'—')+' 搜索量:'+(p.currTopKwVol?cpFmt(p.currTopKwVol):'—')+' 国:'+(p.currTopKwCountry||'—')+(det.fetched===true&&det.title?' 标题:「'+det.title.slice(0,40)+'」':'');
+    }).join('\n');
+    return (comp.isLynote?'【Lynote.ai】':d)+' | 当前:'+cpFmt(s.currTotal)+' 变化:'+(diff>=0?'+':'')+pct+'% 新增:'+newPgsD.length+'个(流量'+cpFmt(newPgsD.reduce(function(sum,p){return sum+p.currTraffic;},0))+') 丢失:'+s.lostPages
+      +(top3new?'\n  新增Top3:\n'+top3new:'')
+      +(lynoteHits.length?'\n  ⚠️ 命中Lynote核心词: '+[...new Set(lynoteHits)].slice(0,4).join(', '):'');
+  }).join('\n\n');
+  var prompt='你是SEO竞品分析专家，基于以下竞品数据生成整体分析报告，严格按四个部分输出，每部分用【】标题，每个结论必须带具体数字和域名：\n\n'
+    +'数据周期：'+cpData.prevDate+' → '+cpData.currentDate+'\n'
+    +'Lynote.ai：流量规模排第 '+lRank+'/'+domains.length+'，增速排第 '+growthRank+'/'+domains.length+'\n\n'
+    +'【各域名数据（含新增页分类 & Lynote核心词命中）】\n'+domainSummaries+'\n\n'
+    +'Lynote 8个核心关键词（用于威胁判断）：'+LYNOTE_CORE_KWS.join('、')+'\n\n'
+    +'请严格按以下四个部分输出，每个结论必须带具体数字和域名，总字数600-700字，每部分之间空一行：\n\n'
+    +'【赛道趋势】列出下滑最严重的3个竞品（域名+具体百分号）和增长最快的3个竞品（域名+具体百分号）。只陈述数据本身，禁止编造"差异幅度""百分点差距"等衍生指标，所有数字必须直接来自原始数据或简单的加减（如平均值），不能做无意义的二次计算。\n\n'
+    +'【Lynote相对位置】Lynote.ai流量排第'+lRank+'/'+domains.length+'，增速排第'+growthRank+'/'+domains.length+'。只描述排名和原始百分比数字，不编造比较指标。如果表现差于平均水平，必须明确指出差距数字。\n\n'
+    +'【最大威胁】从上方各域名的「新增Top3」数据里，找出命中Lynote 8个核心关键词（⚠️标记）且流量数字最大的那个竞品页面，用以下格式说明威胁量级：\n'
+    +'「XX.com 新增了 /path 页面，当前流量 XXK，对应关键词「XX」月搜索量 XXX。若Lynote在该词上排名落后，理论上可触达的流量上限约为 XXX（即该词搜索量级）。」\n'
+    +'如果没有任何竞品命中Lynote核心关键词，明确说"本期各竞品新增页面均未命中Lynote核心关键词，直接功能威胁较低"。不要用"威胁等级高/中/低"这种空洞判断，必须给出具体流量和搜索量数字。\n\n'
+    +'【可复制的策略】你会看到每个竞品新增页面里流量最高的前3个页面数据（含关键词搜索量）。请从中挑选2-3个最值得Lynote参考的案例，每个案例必须包含：\n'
+    +'① 该页面URL（带域名）和当前流量\n'
+    +'② 对应关键词及其月搜索量——这个数字是核心判断依据：\n'
+    +'   - 如果搜索量很高（10万+）但页面流量还不大，说明这个词有上升空间，值得指出"该词需求真实且竞争空间尚存"\n'
+    +'   - 如果页面流量很高但关键词搜索量本身就很大，要诚实说明"该页面流量高主要因为关键词本身搜索量大，竞争激烈，不代表低成本可复制"\n'
+    +'③ 给Lynote的具体建议：是否值得做类似页面、针对哪个关键词、预期可争夺的流量空间大致是多少\n'
+    +'不选明显是蹭热点或与AI产品无关的页面作为可复制案例。不要用"广泛覆盖""持续优化"等空话。\n\n'
+    +'数据缺失时明确说"数据缺失"，不要强行给结论。';
+  fetch('/api/summary',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fullPrompt:prompt})})
+    .then(function(r){return r.json();})
+    .then(function(d){if(el){el.className='ai-body';el.textContent=d.summary||d.error||'无结果';}})
+    .catch(function(e){if(el){el.className='ai-body';el.textContent='⚠️ 生成失败：'+e.message;}})
+    .finally(function(){if(btn){btn.disabled=false;btn.textContent='✨ 生成整体分析';}});
+}
+
+function rkSwitchView(mode) {
+  rkViewMode = mode;
+  rkEffective = (mode === 'all') ? rkDataAll : rkDataCore;
+  var cBtn = document.getElementById('rkTabCore');
+  var aBtn = document.getElementById('rkTabAll');
+  if (cBtn) { cBtn.style.background = mode==='core'?'#4f6ef7':'none'; cBtn.style.color = mode==='core'?'#fff':'#888'; }
+  if (aBtn) { aBtn.style.background = mode==='all'?'#4f6ef7':'none';  aBtn.style.color = mode==='all'?'#fff':'#888'; }
+  if (rkEffective) rkRenderAll();
+}
+</script>
+</body>
+</html>

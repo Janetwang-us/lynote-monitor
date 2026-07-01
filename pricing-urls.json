@@ -1,0 +1,472 @@
+[
+  {
+    "domain": "zerogpt.com",
+    "pricingUrl": "https://zerogpt.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "quillbot.com",
+    "pricingUrl": "https://quillbot.com/upgrade",
+    "status": 200
+  },
+  {
+    "domain": "gptzero.me",
+    "pricingUrl": "https://gptzero.me/pricing",
+    "status": 200
+  },
+  {
+    "domain": "grammarly.com",
+    "pricingUrl": "https://grammarly.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "humanizeai.pro",
+    "pricingUrl": "https://humanizeai.pro/pricing",
+    "status": 403
+  },
+  {
+    "domain": "copyleaks.com",
+    "pricingUrl": "https://copyleaks.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "iloveimg.com",
+    "pricingUrl": "https://iloveimg.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "youtubetotranscript.com",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "aidetector.com",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "aihumanize.io",
+    "pricingUrl": "https://aihumanize.io/pricing",
+    "status": 200
+  },
+  {
+    "domain": "justdone.com",
+    "pricingUrl": "https://justdone.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "scribbr.com",
+    "pricingUrl": "https://scribbr.com/pricing",
+    "status": 403
+  },
+  {
+    "domain": "turnitin.app",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "image.pi7.org",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "youtube-transcript.io",
+    "pricingUrl": "https://youtube-transcript.io/pricing",
+    "status": 200
+  },
+  {
+    "domain": "tools.pdf24.org",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "textguard.ai",
+    "pricingUrl": "https://textguard.ai/pricing",
+    "status": 200
+  },
+  {
+    "domain": "humalingo.com",
+    "pricingUrl": "https://humalingo.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "compress2go.com",
+    "pricingUrl": "https://compress2go.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "superhumanizer.ai",
+    "pricingUrl": "https://superhumanizer.ai/pricing",
+    "status": 200
+  },
+  {
+    "domain": "pdfguru.com",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "bigpdf.11zon.com",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "notegpt.io",
+    "pricingUrl": "https://notegpt.io/pricing",
+    "status": 200
+  },
+  {
+    "domain": "pangram.com",
+    "pricingUrl": "https://pangram.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "go.phrasly.ai",
+    "pricingUrl": "https://go.phrasly.ai/pricing",
+    "status": 403
+  },
+  {
+    "domain": "compressnow.com",
+    "pricingUrl": "https://compressnow.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "finalscanpro.com",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "sidekicker.ai",
+    "pricingUrl": "https://sidekicker.ai/pricing",
+    "status": 200
+  },
+  {
+    "domain": "scribbr.co.uk",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "pdfgear.com",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "decopy.ai",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "happyscribe.com",
+    "pricingUrl": "https://happyscribe.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "audiototext.com",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "quetext.com",
+    "pricingUrl": "https://quetext.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "imagecompressor.com",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "try.undetectable.ai",
+    "pricingUrl": "https://try.undetectable.ai/pricing",
+    "status": 200
+  },
+  {
+    "domain": "elevenlabs.io",
+    "pricingUrl": "https://elevenlabs.io/pricing",
+    "status": 200
+  },
+  {
+    "domain": "files-editor.com",
+    "pricingUrl": "https://files-editor.com/plan",
+    "status": 200
+  },
+  {
+    "domain": "evernote.com",
+    "pricingUrl": "https://evernote.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "pdf.pi7.org",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "solvely.ai",
+    "pricingUrl": "https://solvely.ai/pricing",
+    "status": 200
+  },
+  {
+    "domain": "undetectable.ai",
+    "pricingUrl": "https://undetectable.ai/pricing",
+    "status": 200
+  },
+  {
+    "domain": "mydetector.ai",
+    "pricingUrl": "https://mydetector.ai/pricing",
+    "status": 200
+  },
+  {
+    "domain": "tinyjpg.com",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "humanizeai.io",
+    "pricingUrl": "https://humanizeai.io/pricing",
+    "status": 200
+  },
+  {
+    "domain": "getsolved.ai",
+    "pricingUrl": "https://getsolved.ai/pricing",
+    "status": 200
+  },
+  {
+    "domain": "gowinston.ai",
+    "pricingUrl": "https://gowinston.ai/pricing",
+    "status": 200
+  },
+  {
+    "domain": "duplichecker.com",
+    "pricingUrl": "https://duplichecker.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "turboscribe.ai",
+    "pricingUrl": "https://turboscribe.ai/pricing",
+    "status": 403
+  },
+  {
+    "domain": "paperpal.com",
+    "pricingUrl": "https://paperpal.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "humbot.ai",
+    "pricingUrl": "https://humbot.ai/pricing",
+    "status": 200
+  },
+  {
+    "domain": "freeconvert.com",
+    "pricingUrl": "https://freeconvert.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "tactiq.io",
+    "pricingUrl": "https://tactiq.io/pricing",
+    "status": 200
+  },
+  {
+    "domain": "tinypng.com",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "thebestpdf.com",
+    "pricingUrl": "https://thebestpdf.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "turnitin.com.au",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "humanize.ai",
+    "pricingUrl": "https://humanize.ai/pricing",
+    "status": 200
+  },
+  {
+    "domain": "imageresizer.com",
+    "pricingUrl": "https://imageresizer.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "freepdfconvert.com",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "tubetranscript.com",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "pdf2go.com",
+    "pricingUrl": "https://pdf2go.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "kome.ai",
+    "pricingUrl": "https://kome.ai/subscribe",
+    "status": 200
+  },
+  {
+    "domain": "essayhumanizer.io",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "pdfleader.com",
+    "pricingUrl": "https://pdfleader.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "clideo.com",
+    "pricingUrl": "https://clideo.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "uniscribe.co",
+    "pricingUrl": "https://uniscribe.co/pricing",
+    "status": 200
+  },
+  {
+    "domain": "compressjpeg.com",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "squoosh.app",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "writehuman.ai",
+    "pricingUrl": "https://writehuman.ai/pricing",
+    "status": 200
+  },
+  {
+    "domain": "drawboard.com",
+    "pricingUrl": "https://drawboard.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "vizard.ai",
+    "pricingUrl": "https://vizard.ai/pricing",
+    "status": 200
+  },
+  {
+    "domain": "compressimage.io",
+    "pricingUrl": "https://compressimage.io/pricing",
+    "status": 200
+  },
+  {
+    "domain": "kiin.ai",
+    "pricingUrl": "https://kiin.ai/pricing",
+    "status": 200
+  },
+  {
+    "domain": "pdfsimpli.com",
+    "pricingUrl": "https://pdfsimpli.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "opus.pro",
+    "pricingUrl": "https://opus.pro/pricing",
+    "status": 200
+  },
+  {
+    "domain": "sejda.com",
+    "pricingUrl": "https://sejda.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "gpthuman.ai",
+    "pricingUrl": "https://gpthuman.ai/pricing",
+    "status": 200
+  },
+  {
+    "domain": "stealthwriter.ai",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "sarvam.ai",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "videotranscriber.ai",
+    "pricingUrl": "https://videotranscriber.ai/pricing",
+    "status": 200
+  },
+  {
+    "domain": "pdfeditor.org",
+    "pricingUrl": "https://pdfeditor.org/pricing",
+    "status": 200
+  },
+  {
+    "domain": "podcast.adobe.com",
+    "pricingUrl": "https://podcast.adobe.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "descript.com",
+    "pricingUrl": "https://descript.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "pdfsmart.com",
+    "pricingUrl": "https://pdfsmart.com/pricing",
+    "status": 200
+  },
+  {
+    "domain": "pdfcompressor.com",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "compressimage.com",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "proactor.ai",
+    "pricingUrl": "https://proactor.ai/pricing",
+    "status": 403
+  },
+  {
+    "domain": "wayin.ai",
+    "pricingUrl": "https://wayin.ai/pricing",
+    "status": 200
+  },
+  {
+    "domain": "veed.io",
+    "pricingUrl": "https://veed.io/pricing",
+    "status": 200
+  },
+  {
+    "domain": "youtubetotext.ai",
+    "pricingUrl": null,
+    "status": "无定价页"
+  },
+  {
+    "domain": "bestconverter.io",
+    "pricingUrl": "https://bestconverter.io/pricing",
+    "status": 200
+  },
+  {
+    "domain": "noteai.io",
+    "pricingUrl": "https://noteai.io/pricing",
+    "status": 200
+  },
+  {
+    "domain": "convert2.info",
+    "pricingUrl": "https://convert2.info/offers",
+    "status": 200
+  },
+  {
+    "domain": "compress-or-die.com",
+    "pricingUrl": null,
+    "status": "无定价页"
+  }
+]

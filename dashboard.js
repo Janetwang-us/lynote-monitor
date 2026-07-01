@@ -1,0 +1,223 @@
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const axios = require('axios');
+require('dotenv').config();
+
+const PORT = 3456;
+const CACHE_FILE = path.join(__dirname, 'ai-cache.json');
+
+function loadCache() {
+  try { return JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8')); } catch(e) { return {}; }
+}
+function saveCache(cache) {
+  try { fs.writeFileSync(CACHE_FILE, JSON.stringify(cache, null, 2)); } catch(e) {}
+}
+const KEYWORDS = ['ai detector','humanize ai','youtube transcript','youtube video summarizer','note ai','compress image','compress pdf','video to text','audio to text'];
+
+// ── Feishu helpers ─────────────────────────────────────────────────
+async function getFeishuToken(appId, appSecret) {
+  const res = await axios.post('https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal',
+    { app_id: appId, app_secret: appSecret });
+  if (res.data.code !== 0) throw new Error('飞书 token 失败: ' + res.data.msg);
+  return res.data.tenant_access_token;
+}
+
+async function fetchAllRecords(token, baseToken, tableId) {
+  const all = [];
+  let pageToken = '';
+  do {
+    const url = `https://open.feishu.cn/open-apis/bitable/v1/apps/${baseToken}/tables/${tableId}/records`
+      + `?page_size=500${pageToken ? '&page_token=' + pageToken : ''}`;
+    const res = await axios.get(url, { headers: { Authorization: 'Bearer ' + token } });
+    if (res.data.code !== 0) throw new Error('获取记录失败: ' + res.data.msg);
+    all.push(...(res.data.data.items || []));
+    pageToken = res.data.data.has_more ? res.data.data.page_token : '';
+  } while (pageToken);
+  return all;
+}
+
+// ── request body helper ────────────────────────────────────────────
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    req.on('data', c => body += c);
+    req.on('end', () => { try { resolve(JSON.parse(body || '{}')); } catch(e) { resolve({}); } });
+    req.on('error', reject);
+  });
+}
+
+function send(res, status, data) {
+  const body = JSON.stringify(data);
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
+  res.end(body);
+}
+
+// ── HTTP server ────────────────────────────────────────────────────
+const server = http.createServer(async (req, res) => {
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type' });
+    return res.end();
+  }
+
+  if (req.url === '/' || req.url === '/index.html') {
+    const html = fs.readFileSync(path.join(__dirname, 'dashboard.html'), 'utf8')
+      .replace('__APP_ID__', process.env.FEISHU_APP_ID || '')
+      .replace('__APP_SECRET__', process.env.FEISHU_APP_SECRET || '')
+      .replace('__BASE_TOKEN__', process.env.FEISHU_BASE_TOKEN || '')
+      .replace('__TABLE_ID__', process.env.FEISHU_TABLE_ID || '')
+      .replace('__MARKET_TABLE_ID__', process.env.FEISHU_MARKET_TABLE_ID || '');
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    return res.end(html);
+  }
+
+  if (req.url === '/api/data' && req.method === 'POST') {
+    try {
+      const { appId, appSecret, baseToken, tableId } = await readBody(req);
+      const token = await getFeishuToken(
+        appId || process.env.FEISHU_APP_ID,
+        appSecret || process.env.FEISHU_APP_SECRET
+      );
+      const items = await fetchAllRecords(
+        token,
+        baseToken || process.env.FEISHU_BASE_TOKEN,
+        tableId || process.env.FEISHU_TABLE_ID
+      );
+
+      const grouped = {};
+      KEYWORDS.forEach(k => grouped[k] = []);
+      for (const item of items) {
+        const f = item.fields;
+        const kw = f['关键词'];
+        if (!grouped[kw]) continue;
+        grouped[kw].push({
+          rank:    f['排名'],
+          domain:  f['域'] || '',
+          clicks:  f['域名搜索点击次数'] || 0,
+          change:  f['更改（%）'] ?? f['更改'] ?? null,
+          topUrl:  f['排名最高的网址'] || '',
+          month:   f['月份'] || '',
+        });
+      }
+      return send(res, 200, { data: grouped, summaries: loadCache() });
+    } catch (e) {
+      return send(res, 500, { error: e.message });
+    }
+  }
+
+  if (req.url === '/api/market' && req.method === 'POST') {
+    try {
+      const { appId, appSecret, baseToken, marketTableId } = await readBody(req);
+      const token = await getFeishuToken(
+        appId || process.env.FEISHU_APP_ID,
+        appSecret || process.env.FEISHU_APP_SECRET
+      );
+      const items = await fetchAllRecords(
+        token,
+        baseToken || process.env.FEISHU_BASE_TOKEN,
+        marketTableId || process.env.FEISHU_MARKET_TABLE_ID
+      );
+      function safeJSON(v) { try { return v ? JSON.parse(v) : []; } catch(e) { return []; } }
+      const marketData = {};
+      for (const item of items) {
+        const f = item.fields;
+        const kw = f['关键词'];
+        if (!kw) continue;
+        // 有多条时取搜索量最新的（非null优先）
+        const prev = marketData[kw];
+        if (prev && (prev.thisMonthVolume != null) && f['本月搜索量'] == null) continue;
+        marketData[kw] = {
+          month:            f['月份'] || '',
+          lastMonthVolume:  f['上月搜索量'] ?? null,
+          thisMonthVolume:  f['本月搜索量'] ?? null,
+          volumeChangePct:  f['环比变化%'] ?? null,
+          top5Countries:    safeJSON(f['前5国家JSON']),
+          emergingCount:    f['新兴关键词数'] ?? null,
+          decliningCount:   f['下滑关键词数'] ?? null,
+          emergingKeywords: safeJSON(f['新兴关键词详细JSON']),
+          decliningKeywords:safeJSON(f['下滑关键词详细JSON']),
+          mainKeywords:     safeJSON(f['主关键词列表JSON']),
+        };
+      }
+      return send(res, 200, { data: marketData });
+    } catch(e) {
+      return send(res, 500, { error: e.message });
+    }
+  }
+
+  if (req.url === '/api/summary' && req.method === 'POST') {
+    try {
+      const { keyword, tableText, fullPrompt } = await readBody(req);
+      const key = process.env.OPENAI_API_KEY;
+      const base = (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
+      if (!key) throw new Error('缺少 OPENAI_API_KEY');
+
+      const prompt = fullPrompt || `你是一位 SEO 竞品分析专家。以下是关键词「${keyword}」在 SimilarWeb 的 SERP 竞品数据（May 2026，全球）：\n\n${tableText}\n\n请用中文简洁分析（200字以内）：\n1. 谁是当前流量最强的竞品？\n2. 哪些网站在快速增长（潜在威胁）？\n3. 哪些网站在明显下滑（机会窗口）？\n4. 对 Lynote 有什么竞争启示？`;
+
+      const aiRes = await axios.post(base + '/chat/completions', {
+        model: 'gpt-4o',
+        max_tokens: 2000,
+        stream: false,
+        messages: [{ role: 'user', content: prompt }],
+      }, { headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' } });
+
+      const summary = aiRes.data.choices?.[0]?.message?.content?.trim() || '无结果';
+      const cache = loadCache();
+      cache[keyword] = summary;
+      saveCache(cache);
+      return send(res, 200, { summary });
+    } catch (e) {
+      const msg = e.response?.data?.error?.message || e.message;
+      return send(res, 500, { error: msg });
+    }
+  }
+
+  // 截图静态文件服务
+  if (req.url.startsWith('/screenshots/') && req.method === 'GET') {
+    const filename = path.basename(req.url.replace('/screenshots/', ''));
+    const filepath = path.join(__dirname, 'screenshots', filename);
+    if (fs.existsSync(filepath)) {
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'max-age=86400' });
+      return res.end(fs.readFileSync(filepath));
+    }
+    res.writeHead(404); return res.end();
+  }
+
+  if (req.url === '/api/pricing' && req.method === 'GET') {
+    try {
+      const token = await getFeishuToken(process.env.FEISHU_APP_ID, process.env.FEISHU_APP_SECRET);
+      const items = await fetchAllRecords(token, process.env.FEISHU_BASE_TOKEN, 'tbl47VsO9mDofco2');
+      const pricing = items
+        .map(item => {
+          const f = item.fields;
+          return {
+            domain:             String(f['域名']        || '').trim(),
+            status:             String(f['状态']        || ''),
+            pricingUrl:         String(f['定价页URL']   || ''),
+            overview:           String(f['套餐概览']    || ''),
+            individualMonthly:  String(f['个人月付价']  || ''),
+            individualYearly:   String(f['个人年付价']  || ''),
+            individualFeatures: String(f['个人版权益']  || ''),
+            minPrice:           String(f['最低月价']    || ''),
+            currency:           String(f['货币单位']    || ''),
+            priceChange:        String(f['价格变动']    || ''),
+            detailJson:         String(f['定价详情JSON'] || ''),
+            scrapeDate:         f['抓取日期']     || null,
+            lastScrapeDate:     f['上次抓取日期'] || null,
+          };
+        })
+        .filter(r => r.domain && r.status.includes('有定价页'));
+      return send(res, 200, { data: pricing });
+    } catch(e) {
+      return send(res, 500, { error: e.message });
+    }
+  }
+
+  res.writeHead(404);
+  res.end('Not found');
+});
+
+server.listen(PORT, () => {
+  console.log('✅ 看板已启动: http://localhost:' + PORT);
+  console.log('   在浏览器打开上面的地址即可');
+});

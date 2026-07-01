@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lynote GSC 排名分析</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f7fa;color:#1a1a2e;min-height:100vh}
+.topbar{background:#fff;border-bottom:1px solid #e8eaf0;padding:12px 24px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;position:sticky;top:0;z-index:100;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.topbar h1{font-size:16px;font-weight:700;white-space:nowrap;margin-right:4px}
+.topbar input[type=text],.topbar input[type=password]{border:1px solid #dde1ea;border-radius:6px;padding:6px 10px;font-size:12px;outline:none;transition:border .2s}
+.topbar input[type=text]:focus,.topbar input[type=password]:focus{border-color:#4f6ef7}
+.topbar input::placeholder{color:#aab}
+#apiKey{width:230px}
+#apiBase{width:200px}
+.btn{background:#4f6ef7;color:#fff;border:none;border-radius:6px;padding:7px 14px;font-size:12px;cursor:pointer;white-space:nowrap;transition:background .2s}
+.btn:hover{background:#3a58e0}
+.btn:disabled{background:#b0bec5;cursor:not-allowed}
+.btn-outline{background:#fff;border:1px solid #4f6ef7;color:#4f6ef7}
+.btn-outline:hover{background:#4f6ef710}
+.btn-green{background:#10a37f}.btn-green:hover{background:#0d8c6c}
+.date-info{font-size:11px;color:#888;margin-left:auto;white-space:nowrap}
+.date-info b{color:#444}
+.main{padding:20px 24px;display:flex;flex-direction:column;gap:16px;max-width:1400px;margin:0 auto}
+.section-title{font-size:14px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.badge{background:#4f6ef715;color:#4f6ef7;border-radius:4px;padding:2px 7px;font-size:11px;font-weight:600}
+/* Overview */
+.ov-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media(max-width:900px){.ov-grid{grid-template-columns:repeat(2,1fr)}}
+.ov-card{background:#fff;border:1px solid #e8eaf0;border-radius:12px;padding:16px 20px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.ov-label{font-size:11px;color:#888;font-weight:600;text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px}
+.ov-val{font-size:26px;font-weight:800;color:#1a1a2e;line-height:1}
+.ov-prev{font-size:11px;color:#aab;margin-top:6px}
+.chg-up{background:#e8f5e9;color:#1b5e20;display:inline-block;font-size:12px;font-weight:700;padding:2px 7px;border-radius:5px;margin-left:6px;vertical-align:middle}
+.chg-dn{background:#ffebee;color:#b71c1c;display:inline-block;font-size:12px;font-weight:700;padding:2px 7px;border-radius:5px;margin-left:6px;vertical-align:middle}
+/* Tables */
+.table-card{background:#fff;border:1px solid #e8eaf0;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.table-header{padding:14px 18px;border-bottom:1px solid #f0f2f7;display:flex;align-items:center;justify-content:space-between}
+.table-header h3{font-size:14px;font-weight:700}
+.table-header .meta{font-size:11px;color:#aab}
+table{width:100%;border-collapse:collapse}
+th{background:#f8f9fc;text-align:left;padding:9px 14px;font-size:11px;font-weight:600;color:#888;border-bottom:1px solid #f0f2f7;white-space:nowrap;cursor:pointer;user-select:none}
+th:hover{background:#f0f2f7}
+th.sort-asc::after{content:' ▲';color:#4f6ef7}
+th.sort-desc::after{content:' ▼';color:#4f6ef7}
+td{padding:9px 14px;font-size:12.5px;border-bottom:1px solid #f7f8fb;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#fafbff}
+.kw-cell{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.url-cell{max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px}
+.url-cell a{color:#4f6ef7;text-decoration:none}.url-cell a:hover{text-decoration:underline}
+.up{color:#0cad5c;font-weight:700}.dn{color:#e53935;font-weight:700}.fl{color:#aab}
+.num{font-weight:600}
+.empty{text-align:center;padding:48px;color:#bbb;font-size:13px}
+/* Upload */
+#uploadZone{border:2px dashed #c5cae9;border-radius:10px;padding:48px;text-align:center;cursor:pointer;transition:all .2s;background:#f8f9fc;color:#888;font-size:13px}
+#uploadZone:hover,#uploadZone.drag{border-color:#4f6ef7;background:#4f6ef708;color:#4f6ef7}
+#fileInput{display:none}
+/* AI */
+.ai-card{background:#fff;border:1px solid #e8eaf0;border-radius:12px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.ai-body{font-size:13.5px;line-height:1.9;color:#333;white-space:pre-wrap;min-height:60px}
+.ai-body.placeholder{color:#bbb;font-style:italic}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>📊 GSC 排名分析</h1>
+  <input type="password" id="apiKey" placeholder="OpenAI API Key">
+  <input type="text" id="apiBase" placeholder="API Base URL（可选）">
+  <button class="btn btn-outline" onclick="saveSettings()">保存</button>
+  <label class="btn btn-outline" style="cursor:pointer" onclick="document.getElementById('fileInput').click()">⬆ 上传 GSC Excel</label>
+  <input type="file" id="fileInput" accept=".xlsx,.xls" onchange="handleUpload(this)">
+  <button class="btn btn-green" id="reportBtn" onclick="generateReport()">✨ 生成 AI 报告</button>
+  <div class="date-info" id="dateInfo">暂无数据</div>
+</div>
+
+<div class="main">
+
+  <!-- 上传提示 -->
+  <div id="uploadSection">
+    <div id="uploadZone"
+      onclick="document.getElementById('fileInput').click()"
+      ondragover="event.preventDefault();this.classList.add('drag')"
+      ondragleave="this.classList.remove('drag')"
+      ondrop="event.preventDefault();this.classList.remove('drag');handleUpload({files:event.dataTransfer.files})">
+      <div style="font-size:36px;margin-bottom:10px">📊</div>
+      <div style="font-weight:600;margin-bottom:4px">点击或拖拽上传 Google Search Console Excel 文件</div>
+      <div style="font-size:11px;color:#bbb">支持 .xlsx 格式 · GSC 导出的「效果报告」</div>
+    </div>
+  </div>
+
+  <!-- 1. 整体概览 -->
+  <div id="overviewSection" style="display:none">
+    <div class="section-title">整体概览 <span class="badge">本周 vs 上周</span></div>
+    <div class="ov-grid" id="ovGrid"></div>
+  </div>
+
+  <!-- 2. 核心关键词 -->
+  <div id="coreSection" style="display:none">
+    <div class="table-card">
+      <div class="table-header"><h3>核心关键词追踪</h3><span class="meta">8 个追踪词</span></div>
+      <div style="overflow-x:auto"><table>
+        <thead><tr>
+          <th>关键词</th>
+          <th onclick="sortTbl('coreBody',1,-1)">本周点击</th>
+          <th onclick="sortTbl('coreBody',2,-1)">上周点击</th>
+          <th onclick="sortTbl('coreBody',3,-1)">变化%</th>
+          <th onclick="sortTbl('coreBody',4,-1)">本周展示</th>
+          <th onclick="sortTbl('coreBody',5,-1)">点击率</th>
+          <th onclick="sortTbl('coreBody',6,-1)">本周排名</th>
+          <th onclick="sortTbl('coreBody',7,-1)">上周排名</th>
+          <th onclick="sortTbl('coreBody',8,-1)">排名变化</th>
+        </tr></thead>
+        <tbody id="coreBody"></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- 3. 点击增长 Top20 -->
+  <div id="risersSection" style="display:none">
+    <div class="table-card">
+      <div class="table-header"><h3>🚀 点击增长 Top 20</h3><span class="meta">本周点击增长最多的关键词</span></div>
+      <div style="overflow-x:auto"><table>
+        <thead><tr>
+          <th>#</th><th>关键词</th>
+          <th onclick="sortTbl('risersBody',2,-1)">上周→本周点击</th>
+          <th onclick="sortTbl('risersBody',3,-1)">变化量</th>
+          <th onclick="sortTbl('risersBody',4,-1)">变化%</th>
+          <th onclick="sortTbl('risersBody',5,-1)">本周排名</th>
+        </tr></thead>
+        <tbody id="risersBody"></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- 4. 点击下滑 Top20 -->
+  <div id="fallersSection" style="display:none">
+    <div class="table-card">
+      <div class="table-header"><h3>📉 点击下滑 Top 20</h3><span class="meta">本周点击下降最多的关键词</span></div>
+      <div style="overflow-x:auto"><table>
+        <thead><tr>
+          <th>#</th><th>关键词</th>
+          <th onclick="sortTbl('fallersBody',2,-1)">上周→本周点击</th>
+          <th onclick="sortTbl('fallersBody',3,-1)">变化量</th>
+          <th onclick="sortTbl('fallersBody',4,-1)">变化%</th>
+          <th onclick="sortTbl('fallersBody',5,-1)">本周排名</th>
+        </tr></thead>
+        <tbody id="fallersBody"></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- 5. 页面分析 -->
+  <div id="pagesSection" style="display:none">
+    <div class="table-card">
+      <div class="table-header"><h3>页面表现分析</h3><span class="meta">按本周点击降序</span></div>
+      <div style="overflow-x:auto"><table>
+        <thead><tr>
+          <th>页面 URL</th>
+          <th onclick="sortTbl('pagesBody',1,-1)">本周点击</th>
+          <th onclick="sortTbl('pagesBody',2,-1)">上周点击</th>
+          <th onclick="sortTbl('pagesBody',3,-1)">变化%</th>
+          <th onclick="sortTbl('pagesBody',4,-1)">本周展示</th>
+          <th onclick="sortTbl('pagesBody',5,-1)">点击率</th>
+          <th onclick="sortTbl('pagesBody',6,-1)">本周排名</th>
+        </tr></thead>
+        <tbody id="pagesBody"></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- 6. 国家分析 -->
+  <div id="countriesSection" style="display:none">
+    <div class="table-card">
+      <div class="table-header"><h3>国家分布分析</h3><span class="meta">按本周点击降序</span></div>
+      <div style="overflow-x:auto"><table>
+        <thead><tr>
+          <th>国家/地区</th>
+          <th onclick="sortTbl('countriesBody',1,-1)">本周点击</th>
+          <th onclick="sortTbl('countriesBody',2,-1)">上周点击</th>
+          <th onclick="sortTbl('countriesBody',3,-1)">变化%</th>
+          <th onclick="sortTbl('countriesBody',4,-1)">本周展示</th>
+          <th onclick="sortTbl('countriesBody',5,-1)">点击率</th>
+          <th onclick="sortTbl('countriesBody',6,-1)">本周排名</th>
+        </tr></thead>
+        <tbody id="countriesBody"></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- 7. AI 报告 -->
+  <div id="aiSection" style="display:none">
+    <div class="ai-card">
+      <div class="section-title" style="margin-bottom:14px">✨ AI 分析报告 <span class="badge">GPT-4o</span></div>
+      <div class="ai-body placeholder" id="aiReport">点击顶部「✨ 生成 AI 报告」按钮，自动分析本周 GSC 数据并输出中文报告。</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+'use strict';
+
+const CORE_KWS = ['ai detector','humanize ai','youtube transcript','youtube video summarizer',
+  'note ai','compress image','video to text','audio to text'];
+const STORAGE_CURR = 'gsc_current';
+const STORAGE_PREV = 'gsc_previous';
+
+let currentData = null, prevData = null, sortStates = {};
+
+window.addEventListener('load', function() {
+  loadSettings();
+  try {
+    var c = localStorage.getItem(STORAGE_CURR);
+    var p = localStorage.getItem(STORAGE_PREV);
+    currentData = c ? JSON.parse(c) : null;
+    prevData    = p ? JSON.parse(p) : null;
+  } catch(e) {}
+  if (currentData) renderAll();
+});
+
+function loadSettings() {
+  document.getElementById('apiKey').value  = localStorage.getItem('openai_api_key')  || '';
+  document.getElementById('apiBase').value = localStorage.getItem('openai_base_url') || '';
+}
+function saveSettings() {
+  localStorage.setItem('openai_api_key', document.getElementById('apiKey').value.trim());
+  var b = document.getElementById('apiBase').value.trim();
+  b ? localStorage.setItem('openai_base_url', b) : localStorage.removeItem('openai_base_url');
+  alert('已保存');
+}
+
+// ── 上传 ────────────────────────────────────────────
+function handleUpload(input) {
+  var file = input.files && input.files[0];
+  if (!file) return;
+  if (typeof XLSX === 'undefined') { alert('SheetJS 库未加载，请检查网络'); return; }
+  var reader = new FileReader();
+  reader.onerror = function() { alert('文件读取失败'); };
+  reader.onload = function(e) {
+    try {
+      var wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+      var parsed = parseWorkbook(wb, file.name);
+      if (!parsed) { alert('解析失败，请确认是 GSC 导出的 Excel 文件'); return; }
+      if (currentData) {
+        localStorage.setItem(STORAGE_PREV, JSON.stringify(currentData));
+        prevData = currentData;
+      }
+      currentData = parsed;
+      localStorage.setItem(STORAGE_CURR, JSON.stringify(parsed));
+      renderAll();
+      if (input.value !== undefined) input.value = '';
+    } catch(err) {
+      alert('解析出错：' + err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ── Excel 解析 ──────────────────────────────────────
+function parseSheet(wb, name) {
+  var ws = wb.Sheets[name];
+  if (!ws) return [];
+  var rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: 0 });
+  if (rows.length < 2) return [];
+  return rows.slice(1).map(function(r) {
+    var currClicks = +r[1] || 0;
+    var prevClicks = +r[2] || 0;
+    var currImpr   = +r[3] || 0;
+    var prevImpr   = +r[4] || 0;
+    var currCTR    = +r[5] || 0;
+    var prevCTR    = +r[6] || 0;
+    var currPos    = +r[7] || 0;
+    var prevPos    = +r[8] || 0;
+    return {
+      name:       String(r[0] || '').trim(),
+      currClicks: currClicks,
+      prevClicks: prevClicks,
+      currImpr:   currImpr,
+      prevImpr:   prevImpr,
+      currCTR:    currCTR,
+      prevCTR:    prevCTR,
+      currPos:    currPos,
+      prevPos:    prevPos,
+      clickChg:   currClicks - prevClicks,
+      posChg:     prevPos > 0 && currPos > 0 ? +(prevPos - currPos).toFixed(2) : null,
+    };
+  }).filter(function(r) { return r.name; });
+}
+
+function parseWorkbook(wb, filename) {
+  var queries   = parseSheet(wb, '查询数');
+  var pages     = parseSheet(wb, '网页');
+  var countries = parseSheet(wb, '国家_地区');
+  if (!queries.length && !pages.length) return null;
+
+  // Overview from pages sheet (site-level totals)
+  var totalCurrClicks = pages.reduce(function(s,r){return s+r.currClicks;},0);
+  var totalPrevClicks = pages.reduce(function(s,r){return s+r.prevClicks;},0);
+  var totalCurrImpr   = pages.reduce(function(s,r){return s+r.currImpr;},0);
+  var totalPrevImpr   = pages.reduce(function(s,r){return s+r.prevImpr;},0);
+  var avgCurrCTR      = totalCurrImpr ? totalCurrClicks / totalCurrImpr : 0;
+  var avgPrevCTR      = totalPrevImpr ? totalPrevClicks / totalPrevImpr : 0;
+  // Weighted avg position by impressions
+  var wPosNum = 0, wPosDen = 0, wPrevPosNum = 0, wPrevPosDen = 0;
+  pages.forEach(function(r) {
+    if (r.currPos && r.currImpr) { wPosNum += r.currPos * r.currImpr; wPosDen += r.currImpr; }
+    if (r.prevPos && r.prevImpr) { wPrevPosNum += r.prevPos * r.prevImpr; wPrevPosDen += r.prevImpr; }
+  });
+  var avgCurrPos = wPosDen ? wPosNum / wPosDen : 0;
+  var avgPrevPos = wPrevPosDen ? wPrevPosNum / wPrevPosDen : 0;
+
+  return {
+    queries:   queries,
+    pages:     pages,
+    countries: countries,
+    overview: {
+      currClicks: totalCurrClicks, prevClicks: totalPrevClicks,
+      currImpr: totalCurrImpr,     prevImpr: totalPrevImpr,
+      currCTR: avgCurrCTR,         prevCTR: avgPrevCTR,
+      currPos: avgCurrPos,         prevPos: avgPrevPos,
+    },
+    filename:   filename,
+    uploadDate: new Date().toISOString(),
+  };
+}
+
+// ── 渲染 ────────────────────────────────────────────
+function renderAll() {
+  if (!currentData) return;
+  document.getElementById('uploadSection').style.display = 'none';
+  ['overviewSection','coreSection','risersSection','fallersSection',
+   'pagesSection','countriesSection','aiSection'].forEach(function(id) {
+    document.getElementById(id).style.display = 'block';
+  });
+
+  var d = currentData;
+  var prev = prevData;
+  var info = '当前文件：<b>' + (d.filename || d.uploadDate.slice(0,10)) + '</b>';
+  if (prev) info += '&nbsp;&nbsp;上次文件：<b>' + (prev.filename || prev.uploadDate.slice(0,10)) + '</b>';
+  document.getElementById('dateInfo').innerHTML = info;
+
+  renderOverview();
+  renderCoreKws();
+  renderMovers();
+  renderPages();
+  renderCountries();
+}
+
+// ── 概览 ─────────────────────────────────────────────
+function renderOverview() {
+  var ov = currentData.overview;
+  function badge(curr, prev, invert, pct) {
+    var diff = curr - prev;
+    if (!prev) return '';
+    var isGood = invert ? diff < 0 : diff > 0;
+    var cls = diff === 0 ? '' : (isGood ? 'chg-up' : 'chg-dn');
+    var sign = diff > 0 ? '+' : '';
+    if (diff === 0) return '<span style="background:#f0f2f7;color:#888;display:inline-block;font-size:12px;font-weight:700;padding:2px 7px;border-radius:5px;margin-left:6px;vertical-align:middle">持平</span>';
+    var val = pct ? (sign + (diff/Math.abs(prev)*100).toFixed(1) + '%') : (sign + fmtNum(Math.round(diff)));
+    return '<span class="' + cls + '">' + val + '</span>';
+  }
+
+  var cards = [
+    { label:'本周总点击', val: fmtNum(ov.currClicks),
+      prev:'上周：' + fmtNum(ov.prevClicks),
+      bdg: badge(ov.currClicks, ov.prevClicks, false, true) },
+    { label:'本周总展示', val: fmtNum(ov.currImpr),
+      prev:'上周：' + fmtNum(ov.prevImpr),
+      bdg: badge(ov.currImpr, ov.prevImpr, false, true) },
+    { label:'平均点击率', val: pct(ov.currCTR),
+      prev:'上周：' + pct(ov.prevCTR),
+      bdg: badge(ov.currCTR, ov.prevCTR, false, true) },
+    { label:'平均排名', val: ov.currPos ? ov.currPos.toFixed(1) : '—',
+      prev:'上周：' + (ov.prevPos ? ov.prevPos.toFixed(1) : '—'),
+      bdg: ov.currPos && ov.prevPos ? badge(ov.currPos, ov.prevPos, true, false) : '' },
+  ];
+  document.getElementById('ovGrid').innerHTML = cards.map(function(c) {
+    return '<div class="ov-card"><div class="ov-label">' + c.label + '</div>'
+      + '<div class="ov-val">' + c.val + c.bdg + '</div>'
+      + '<div class="ov-prev">' + c.prev + '</div></div>';
+  }).join('');
+}
+
+// ── 核心关键词 ────────────────────────────────────────
+function renderCoreKws() {
+  var rows = currentData.queries;
+  var html = CORE_KWS.map(function(kw) {
+    var r = rows.find(function(x){ return x.name.toLowerCase() === kw; });
+    if (!r) return '<tr style="opacity:.45"><td class="kw-cell"><b>' + esc(kw) + '</b></td>'
+      + '<td colspan="8" style="color:#bbb;font-style:italic">未收录</td></tr>';
+    var pc = clickPct(r.currClicks, r.prevClicks);
+    var posChgCls = r.posChg > 0 ? 'up' : (r.posChg < 0 ? 'dn' : 'fl');
+    var posChgStr = r.posChg !== null ? (r.posChg > 0 ? '▲'+r.posChg.toFixed(1) : r.posChg < 0 ? '▼'+Math.abs(r.posChg).toFixed(1) : '—') : '—';
+    return '<tr><td class="kw-cell"><b>' + esc(kw) + '</b></td>'
+      + '<td class="num">' + fmtNum(r.currClicks) + '</td>'
+      + '<td style="color:#888">' + fmtNum(r.prevClicks) + '</td>'
+      + '<td class="' + (r.clickChg >= 0 ? 'up' : 'dn') + '">' + (pc !== null ? (r.clickChg>=0?'+':'') + pc.toFixed(1) + '%' : '新增') + '</td>'
+      + '<td>' + fmtNum(r.currImpr) + '</td>'
+      + '<td>' + pct(r.currCTR) + '</td>'
+      + '<td class="num">' + (r.currPos ? r.currPos.toFixed(1) : '—') + '</td>'
+      + '<td style="color:#888">' + (r.prevPos ? r.prevPos.toFixed(1) : '—') + '</td>'
+      + '<td class="' + posChgCls + '">' + posChgStr + '</td></tr>';
+  }).join('');
+  document.getElementById('coreBody').innerHTML = html;
+}
+
+// ── 点击涨跌 Top20 ────────────────────────────────────
+function renderMovers() {
+  var rows = currentData.queries.filter(function(r){ return r.prevClicks > 0; });
+  var risers  = rows.slice().sort(function(a,b){ return b.clickChg - a.clickChg; }).slice(0,20);
+  var fallers = rows.slice().sort(function(a,b){ return a.clickChg - b.clickChg; }).slice(0,20);
+  document.getElementById('risersBody').innerHTML  = moverRows(risers);
+  document.getElementById('fallersBody').innerHTML = moverRows(fallers);
+}
+
+function moverRows(rows) {
+  if (!rows.length) return '<tr><td colspan="6" class="empty">暂无数据</td></tr>';
+  return rows.map(function(r, i) {
+    var up = r.clickChg >= 0;
+    var pc = clickPct(r.currClicks, r.prevClicks);
+    var pcStr = pc !== null ? (up?'+':'') + pc.toFixed(1) + '%' : '—';
+    return '<tr>'
+      + '<td style="color:#aab;font-size:12px;width:30px">' + (i+1) + '</td>'
+      + '<td class="kw-cell" title="' + esc(r.name) + '">' + esc(r.name) + '</td>'
+      + '<td style="font-size:12px;color:#555">' + fmtNum(r.prevClicks) + ' → ' + fmtNum(r.currClicks) + '</td>'
+      + '<td class="' + (up?'up':'dn') + '">' + (up?'+':'') + fmtNum(r.clickChg) + '</td>'
+      + '<td class="' + (up?'up':'dn') + '">' + pcStr + '</td>'
+      + '<td>' + (r.currPos ? r.currPos.toFixed(1) : '—') + '</td></tr>';
+  }).join('');
+}
+
+// ── 页面分析 ──────────────────────────────────────────
+function renderPages() {
+  var rows = currentData.pages.slice().sort(function(a,b){ return b.currClicks - a.currClicks; });
+  document.getElementById('pagesBody').innerHTML = rows.map(function(r) {
+    var slug = r.name.replace(/^https?:\/\/[^\/]+/, '') || '/';
+    var up = r.clickChg >= 0;
+    var pc = clickPct(r.currClicks, r.prevClicks);
+    return '<tr>'
+      + '<td class="url-cell" title="' + esc(r.name) + '"><a href="' + esc(r.name) + '" target="_blank">' + esc(slug) + '</a></td>'
+      + '<td class="num">' + fmtNum(r.currClicks) + '</td>'
+      + '<td style="color:#888">' + fmtNum(r.prevClicks) + '</td>'
+      + '<td class="' + (up?'up':'dn') + '">' + (pc!==null?(up?'+':'')+pc.toFixed(1)+'%':'新增') + '</td>'
+      + '<td>' + fmtNum(r.currImpr) + '</td>'
+      + '<td>' + pct(r.currCTR) + '</td>'
+      + '<td>' + (r.currPos ? r.currPos.toFixed(1) : '—') + '</td></tr>';
+  }).join('') || '<tr><td colspan="7" class="empty">暂无数据</td></tr>';
+}
+
+// ── 国家分析 ──────────────────────────────────────────
+function renderCountries() {
+  var rows = currentData.countries.slice().sort(function(a,b){ return b.currClicks - a.currClicks; });
+  document.getElementById('countriesBody').innerHTML = rows.map(function(r) {
+    var up = r.clickChg >= 0;
+    var pc = clickPct(r.currClicks, r.prevClicks);
+    return '<tr>'
+      + '<td style="font-weight:600">' + esc(r.name) + '</td>'
+      + '<td class="num">' + fmtNum(r.currClicks) + '</td>'
+      + '<td style="color:#888">' + fmtNum(r.prevClicks) + '</td>'
+      + '<td class="' + (up?'up':'dn') + '">' + (pc!==null?(up?'+':'')+pc.toFixed(1)+'%':'新增') + '</td>'
+      + '<td>' + fmtNum(r.currImpr) + '</td>'
+      + '<td>' + pct(r.currCTR) + '</td>'
+      + '<td>' + (r.currPos ? r.currPos.toFixed(1) : '—') + '</td></tr>';
+  }).join('') || '<tr><td colspan="7" class="empty">暂无数据</td></tr>';
+}
+
+// ── AI 报告 ───────────────────────────────────────────
+async function generateReport() {
+  var apiKey = document.getElementById('apiKey').value.trim() || localStorage.getItem('openai_api_key') || '';
+  if (!apiKey) { alert('请先输入 OpenAI API Key 并保存'); return; }
+  if (!currentData) { alert('请先上传 Excel 文件'); return; }
+
+  var base = (document.getElementById('apiBase').value.trim()
+    || localStorage.getItem('openai_base_url')
+    || 'https://api.openai.com/v1').replace(/\/$/, '');
+
+  var btn = document.getElementById('reportBtn');
+  var el  = document.getElementById('aiReport');
+  btn.disabled = true; btn.textContent = '生成中...';
+  el.className = 'ai-body'; el.textContent = '';
+
+  var prompt = buildPrompt();
+  try {
+    var resp = await fetch(base + '/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
+      body: JSON.stringify({ model: 'gpt-4o', max_tokens: 1500, stream: true,
+        messages: [{ role: 'user', content: prompt }] }),
+    });
+    if (!resp.ok) { var e = await resp.text(); throw new Error(resp.status + ': ' + e.slice(0,200)); }
+    var reader = resp.body.getReader(), dec = new TextDecoder(), content = '';
+    while (true) {
+      var chunk = await reader.read();
+      if (chunk.done) break;
+      var txt = dec.decode(chunk.value);
+      for (var line of txt.split('\n')) {
+        if (!line.startsWith('data: ') || line === 'data: [DONE]') continue;
+        try { var d = JSON.parse(line.slice(6)); content += d.choices?.[0]?.delta?.content || ''; el.textContent = content; } catch {}
+      }
+    }
+  } catch(e) {
+    el.textContent = '⚠️ 生成失败：' + e.message;
+  } finally {
+    btn.disabled = false; btn.textContent = '✨ 生成 AI 报告';
+  }
+}
+
+function buildPrompt() {
+  var d = currentData;
+  var ov = d.overview;
+
+  // 核心关键词
+  var coreLines = CORE_KWS.map(function(kw) {
+    var r = d.queries.find(function(x){ return x.name.toLowerCase()===kw; });
+    if (!r) return '  ' + kw + ': 未收录';
+    var pc = clickPct(r.currClicks, r.prevClicks);
+    var pcStr = pc !== null ? (r.clickChg>=0?'+':'')+pc.toFixed(1)+'%' : '新增';
+    return '  ' + kw + ': 点击 ' + fmtNum(r.currClicks) + '（' + pcStr + '），排名 ' + (r.currPos?r.currPos.toFixed(1):'—') + '（上周 ' + (r.prevPos?r.prevPos.toFixed(1):'—') + '）';
+  }).join('\n');
+
+  // Top5 增长/下滑
+  var withPrev = d.queries.filter(function(r){return r.prevClicks>0;});
+  var top5up   = withPrev.slice().sort(function(a,b){return b.clickChg-a.clickChg;}).slice(0,5);
+  var top5dn   = withPrev.slice().sort(function(a,b){return a.clickChg-b.clickChg;}).slice(0,5);
+  var riserStr = top5up.map(function(r){var pc=clickPct(r.currClicks,r.prevClicks);return '  '+r.name+': +'+fmtNum(r.clickChg)+'（'+pc.toFixed(1)+'%）';}).join('\n');
+  var fallerStr= top5dn.map(function(r){var pc=clickPct(r.currClicks,r.prevClicks);return '  '+r.name+': '+fmtNum(r.clickChg)+'（'+pc.toFixed(1)+'%）';}).join('\n');
+
+  // Top5 页面
+  var top5pages = d.pages.slice().sort(function(a,b){return b.currClicks-a.currClicks;}).slice(0,5);
+  var pageStr = top5pages.map(function(r){
+    var slug=r.name.replace(/^https?:\/\/[^\/]+/,'')||'/';
+    var pc=clickPct(r.currClicks,r.prevClicks);
+    return '  '+slug+': 点击 '+fmtNum(r.currClicks)+'（'+(pc!==null?(r.clickChg>=0?'+':'')+pc.toFixed(1)+'%':'新增')+'）';
+  }).join('\n');
+
+  // Top5 国家
+  var top5c = d.countries.slice().sort(function(a,b){return b.currClicks-a.currClicks;}).slice(0,5);
+  var cStr = top5c.map(function(r){
+    var pc=clickPct(r.currClicks,r.prevClicks);
+    return '  '+r.name+': '+fmtNum(r.currClicks)+'（'+(pc!==null?(r.clickChg>=0?'+':'')+pc.toFixed(1)+'%':'新增')+'）';
+  }).join('\n');
+
+  return '你是一位 SEO 分析专家，请根据 lynote.ai 的 Google Search Console 数据生成中文分析报告（400-500字）。\n\n'
+    + '【数据说明】本周（过去7天） vs 上周（先前7天）\n\n'
+    + '【整体概况】\n'
+    + '- 本周总点击：' + fmtNum(ov.currClicks) + '，上周：' + fmtNum(ov.prevClicks) + '，变化：' + (ov.currClicks>=ov.prevClicks?'+':'') + fmtNum(ov.currClicks-ov.prevClicks) + '\n'
+    + '- 本周总展示：' + fmtNum(ov.currImpr)   + '，上周：' + fmtNum(ov.prevImpr)   + '\n'
+    + '- 平均点击率：' + pct(ov.currCTR) + '（上周 ' + pct(ov.prevCTR) + '）\n'
+    + '- 平均排名：'   + (ov.currPos?ov.currPos.toFixed(1):'—') + '（上周 ' + (ov.prevPos?ov.prevPos.toFixed(1):'—') + '）\n\n'
+    + '【核心关键词表现】\n' + coreLines + '\n\n'
+    + '【点击增长 Top5 关键词】\n' + riserStr + '\n\n'
+    + '【点击下滑 Top5 关键词】\n' + fallerStr + '\n\n'
+    + '【页面点击 Top5】\n' + pageStr + '\n\n'
+    + '【国家点击 Top5】\n' + cStr + '\n\n'
+    + '请输出报告，包含：整体流量趋势判断、核心关键词表现亮点与预警、值得关注的重点页面和国家、本周行动建议。语气专业简洁，逻辑连贯，不要逐条罗列。';
+}
+
+// ── 排序 ──────────────────────────────────────────────
+function sortTbl(tbodyId, colIdx, defaultDir) {
+  var tbody = document.getElementById(tbodyId);
+  if (!tbody) return;
+  var rows = Array.from(tbody.querySelectorAll('tr'));
+  var state = sortStates[tbodyId] || { col: -1, dir: 1 };
+  var dir = state.col === colIdx ? -state.dir : defaultDir;
+  sortStates[tbodyId] = { col: colIdx, dir: dir };
+  rows.sort(function(a, b) {
+    var av = cellVal(a, colIdx), bv = cellVal(b, colIdx);
+    return (!isNaN(av) && !isNaN(bv)) ? (parseFloat(av)-parseFloat(bv))*dir : String(av).localeCompare(String(bv))*dir;
+  });
+  rows.forEach(function(r) { tbody.appendChild(r); });
+  var tbl = tbody.closest('table');
+  if (tbl) tbl.querySelectorAll('th').forEach(function(th, i) {
+    th.classList.remove('sort-asc','sort-desc');
+    if (i === colIdx) th.classList.add(dir === 1 ? 'sort-asc' : 'sort-desc');
+  });
+}
+function cellVal(row, idx) {
+  var c = row.cells[idx];
+  return c ? c.textContent.replace(/[+▲▼,%]/g,'').trim() : '';
+}
+
+// ── 工具 ──────────────────────────────────────────────
+function fmtNum(n) { return (n===null||n===undefined) ? '—' : Number(n).toLocaleString('en-US'); }
+function pct(v)    { return v ? (v*100).toFixed(1)+'%' : '0.0%'; }
+function clickPct(curr, prev) { return prev > 0 ? (curr-prev)/prev*100 : null; }
+function esc(s)    { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+</script>
+</body>
+</html>
