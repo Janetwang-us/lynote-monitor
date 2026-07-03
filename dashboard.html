@@ -4,6 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Lynote 竞品监控看板</title>
+<script>
+(function(){
+  if(sessionStorage.getItem('auth')==='ok') return;
+  document.addEventListener('DOMContentLoaded', function(){
+    var overlay = document.getElementById('authOverlay');
+    if(overlay) overlay.style.display='flex';
+  });
+})();
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
@@ -175,6 +184,30 @@
 </style>
 </head>
 <body>
+<div id="authOverlay" style="display:none;position:fixed;inset:0;background:#f5f7fa;z-index:99999;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:16px;padding:48px 40px;width:340px;box-shadow:0 8px 40px rgba(0,0,0,0.12);text-align:center">
+    <div style="font-size:28px;font-weight:800;color:#1a1a2e;margin-bottom:6px">Lynote</div>
+    <div style="font-size:13px;color:#888;margin-bottom:28px">竞品监控看板</div>
+    <input id="authInput" type="password" placeholder="请输入访问密码" onkeydown="if(event.key==='Enter')authCheck()"
+      style="width:100%;padding:11px 14px;border:1.5px solid #dde1ea;border-radius:8px;font-size:14px;outline:none;margin-bottom:12px;text-align:center">
+    <div id="authErr" style="color:#e53935;font-size:12px;margin-bottom:10px;min-height:18px"></div>
+    <button onclick="authCheck()"
+      style="width:100%;padding:12px;background:#1a1a2e;color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer">进入看板</button>
+  </div>
+</div>
+<script>
+function authCheck(){
+  var val=document.getElementById('authInput').value;
+  if(val==='lynote2026'){
+    sessionStorage.setItem('auth','ok');
+    document.getElementById('authOverlay').style.display='none';
+  } else {
+    document.getElementById('authErr').textContent='密码错误，请重试';
+    document.getElementById('authInput').value='';
+    document.getElementById('authInput').focus();
+  }
+}
+</script>
 <div class="topbar">
   <h1>📊 竞品监控</h1>
   <input id="appId" placeholder="App ID" />

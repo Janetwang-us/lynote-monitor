@@ -1,3 +1,7 @@
 node_modules/
 .env
 .claude/
+*.csv
+*.xlsx
+pricing-urls.json
+ai-cache.json
