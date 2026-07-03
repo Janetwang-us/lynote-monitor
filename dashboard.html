@@ -5,11 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Lynote 竞品监控看板</title>
 <script>
+/*
+  【门卫逻辑 — 页面一打开就运行】
+  这一步是在做什么：页面刚开始加载时，先检查用户这次打开浏览器后有没有输过密码。
+  为什么这样做：让合法用户不用每次切换标签页都重新输密码，关浏览器再开才需要重新验证。
+  如果不这样做：要么每次切标签页都要输密码（太烦），要么关掉再开也不用输（不安全）。
+  用 sessionStorage 而不是 localStorage 的原因：sessionStorage 关闭浏览器就自动清空，
+  localStorage 则永久保存——我们需要"关浏览器后重新验证"这个安全特性。
+*/
 (function(){
-  if(sessionStorage.getItem('auth')==='ok') return;
+  if(sessionStorage.getItem('auth')==='ok') return; // 这次会话已验证过，直接放行
   document.addEventListener('DOMContentLoaded', function(){
     var overlay = document.getElementById('authOverlay');
-    if(overlay) overlay.style.display='flex';
+    if(overlay) overlay.style.display='flex'; // 页面加载完后弹出密码框（在所有内容上方）
   });
 })();
 </script>
@@ -196,15 +204,23 @@
   </div>
 </div>
 <script>
+/*
+  【密码核验 — 点"进入看板"或按回车时触发】
+  这一步是在做什么：拿用户输入的字符串和正确密码比对，决定放行还是拦截。
+  为什么这样做：密码直接写在前端代码里，是最轻量的保护方式，不需要服务器。
+  如果不这样做：任何拿到链接的人都能直接看到所有竞品数据，数据相当于公开。
+  局限性：懂技术的人打开源代码就能看到密码——这层保护针对的是普通用户，
+  不是专业攻击者。如果需要更高安全级别，需要加服务端登录。
+*/
 function authCheck(){
   var val=document.getElementById('authInput').value;
   if(val==='lynote2026'){
-    sessionStorage.setItem('auth','ok');
-    document.getElementById('authOverlay').style.display='none';
+    sessionStorage.setItem('auth','ok'); // 记录"本次会话已验证"，之后切标签页不用再输
+    document.getElementById('authOverlay').style.display='none'; // 隐藏密码弹窗，露出看板
   } else {
-    document.getElementById('authErr').textContent='密码错误，请重试';
-    document.getElementById('authInput').value='';
-    document.getElementById('authInput').focus();
+    document.getElementById('authErr').textContent='密码错误，请重试'; // 显示错误提示
+    document.getElementById('authInput').value=''; // 清空输入框，让用户重新输
+    document.getElementById('authInput').focus(); // 光标自动回到输入框，不用手动点
   }
 }
 </script>
@@ -1805,18 +1821,39 @@ var cpPendingFiles = null;
 var cpActiveSub = 'overview';
 var LYNOTE_DOMAIN_PAT = 'lynote';
 
-var CP_INDEX_KEY = 'cp_index_v2';
-function cpDomainKey(d) { return 'cp_dom_' + d; }
+/*
+  【存储设计说明】
+  浏览器本地存储（localStorage）有 5MB 上限。
+  早期把所有竞品数据存成一个大文件，10个竞品就超限，导致全部数据静默丢失。
+  现在改成：每个竞品单独存一个格子（cp_dom_竞品域名），再存一个目录（cp_index_v2）记录有哪些竞品。
+  好处：一个竞品存不下，其他竞品不受影响；删除某个竞品只清它自己的格子。
+*/
+var CP_INDEX_KEY = 'cp_index_v2'; // 目录的格子名，记录所有竞品的清单和日期信息
+function cpDomainKey(d) { return 'cp_dom_' + d; } // 每个竞品的格子名，如 cp_dom_grammarly.com
 
+/*
+  【数据瘦身 — 存之前先过滤】
+  这一步是在做什么：把一个竞品的所有页面数据缩减到"值得保留"的部分再存。
+  为什么这样做：Ahrefs 导出动辄几千条，很多是流量为零的死页面，存下来没用还占空间。
+  过滤规则：① 流量为零的页面直接丢弃；② 新增页和丢失页全部保留（这是核心分析价值）；
+            ③ 普通页面只保留流量最高的 300 条。
+  如果不这样做：数据量太大，存储失败，刷新后数据消失。
+*/
 function cpFilterPages(comp) {
-  var pages = (comp.pages||[]).filter(function(p){ return p.currTraffic>0||p.prevTraffic>0; });
-  var newLost = pages.filter(function(p){ return p.status==='New'||p.status==='Lost'; });
+  var pages = (comp.pages||[]).filter(function(p){ return p.currTraffic>0||p.prevTraffic>0; }); // 丢掉两期流量都为零的无效页面
+  var newLost = pages.filter(function(p){ return p.status==='New'||p.status==='Lost'; }); // 新增页和丢失页：全部保留，是分析重点
   var rest = pages.filter(function(p){ return p.status!=='New'&&p.status!=='Lost'; })
-    .sort(function(a,b){ return Math.max(b.currTraffic,b.prevTraffic)-Math.max(a.currTraffic,a.prevTraffic); })
-    .slice(0,300);
+    .sort(function(a,b){ return Math.max(b.currTraffic,b.prevTraffic)-Math.max(a.currTraffic,a.prevTraffic); }) // 普通页面按流量从高到低排
+    .slice(0,300); // 只保留流量最高的 300 条，低流量页面对分析价值不大
   return newLost.concat(rest);
 }
 
+/*
+  【保存数据 — 上传 CSV 确认后、删除竞品后都会调用】
+  这一步是在做什么：把内存里的竞品数据持久化到浏览器本地，刷新页面后还能读回来。
+  为什么每个竞品单独存：如果某个竞品数据量特别大存失败了，其他竞品不受影响。
+  如果不这样做：数据只在当前标签页存在，一刷新就全没了，每次都要重新上传 CSV。
+*/
 function cpSaveToStorage() {
   if (!cpData) return;
   var domains = Object.keys(cpData.competitors);
@@ -1825,50 +1862,65 @@ function cpSaveToStorage() {
   domains.forEach(function(d) {
     try {
       var comp = cpData.competitors[d];
-      var pages = cpFilterPages(comp);
+      var pages = cpFilterPages(comp); // 先瘦身再存
       localStorage.setItem(cpDomainKey(d), JSON.stringify({ pages:pages, exportedCount:comp.exportedCount, isLynote:comp.isLynote }));
-      savedDomains.push(d);
-    } catch(e) { failedDomains.push(d); }
+      savedDomains.push(d); // 记录存成功的
+    } catch(e) { failedDomains.push(d); } // 存失败的单独记录，不影响其他竞品
   });
   try {
+    // 更新目录：记录哪些竞品存进去了、数据的日期范围
     localStorage.setItem(CP_INDEX_KEY, JSON.stringify({
       currentDate: cpData.currentDate, prevDate: cpData.prevDate,
       totalCounts: cpData.totalCounts||{}, domains: savedDomains
     }));
   } catch(e) {}
   if (failedDomains.length) {
+    // 明确告知用户哪些竞品没存进去，不再静默失败
     alert('以下竞品因数据量过大未能保存（刷新后会丢失）：\n' + failedDomains.join(', ') + '\n建议减少上传文件数量');
   }
 }
 
+/*
+  【读取数据 — 页面刷新后自动调用】
+  这一步是在做什么：从浏览器本地把之前存好的竞品数据重新读进内存，还原看板状态。
+  为什么要先找新格式再找旧格式：之前用的是旧存法（一个大文件），
+  现在改成新存法（每竞品一个格子），需要兼容已有数据，不能让老用户数据直接消失。
+  如果不这样做：每次刷新页面，所有竞品数据都消失，必须重新上传 CSV。
+*/
 function cpLoadFromStorage() {
   try {
     var idxStr = localStorage.getItem(CP_INDEX_KEY);
     if (!idxStr) {
-      // 兼容旧格式
+      // 找不到新格式目录，尝试读旧格式（历史兼容，新数据不会走这里）
       var old = localStorage.getItem('competitor_pages_data');
       if (old) { cpData = JSON.parse(old); return true; }
-      return false;
+      return false; // 新老格式都没有，说明用户还没上传过数据
     }
-    var idx = JSON.parse(idxStr);
+    var idx = JSON.parse(idxStr); // 先读目录，知道有哪些竞品
     cpData = { currentDate:idx.currentDate, prevDate:idx.prevDate, totalCounts:idx.totalCounts||{}, competitors:{} };
     (idx.domains||[]).forEach(function(d) {
       try {
-        var s = localStorage.getItem(cpDomainKey(d));
+        var s = localStorage.getItem(cpDomainKey(d)); // 按目录逐个读取每个竞品的数据
         if (s) cpData.competitors[d] = JSON.parse(s);
-      } catch(e) {}
+      } catch(e) {} // 某个竞品读失败不影响其他竞品继续读
     });
     return Object.keys(cpData.competitors).length > 0;
   } catch(e) { return false; }
 }
 
+/*
+  【删除单个竞品的存储 — 点击竞品旁边的"×"时调用】
+  这一步是在做什么：把这个竞品的数据格子清掉，并从目录里把它的名字划掉。
+  为什么要两步都做：只清数据格子，目录还记着它，下次读取会报错；
+  只更新目录，数据格子还占着存储空间。两步都做才彻底清干净。
+*/
 function cpDeleteFromStorage(domain) {
-  try { localStorage.removeItem(cpDomainKey(domain)); } catch(e) {}
+  try { localStorage.removeItem(cpDomainKey(domain)); } catch(e) {} // 第一步：清掉这个竞品自己的数据格子
   try {
     var idxStr = localStorage.getItem(CP_INDEX_KEY);
     if (idxStr) {
       var idx = JSON.parse(idxStr);
-      idx.domains = (idx.domains||[]).filter(function(d){ return d !== domain; });
+      idx.domains = (idx.domains||[]).filter(function(d){ return d !== domain; }); // 第二步：从目录里把它划掉
       localStorage.setItem(CP_INDEX_KEY, JSON.stringify(idx));
     }
   } catch(e) {}
