@@ -77,7 +77,20 @@ async function build() {
       month:  f['月份'] || '',
     });
   }
-  console.log('✅ SERP 排名数据：' + serpItems.length + ' 条');
+  // 每个关键词只保留最新月份的记录
+  const MONTH_IDX = {january:1,february:2,march:3,april:4,may:5,june:6,july:7,august:8,september:9,october:10,november:11,december:12};
+  function monthToNum(m) {
+    const parts = m.toLowerCase().split(' ');
+    return (parseInt(parts[1]) || 0) * 100 + (MONTH_IDX[parts[0]] || 0);
+  }
+  for (const kw of Object.keys(allData)) {
+    const records = allData[kw];
+    if (records.length === 0) continue;
+    const months = [...new Set(records.map(r => r.month))].sort((a, b) => monthToNum(a) - monthToNum(b));
+    const latestMonth = months[months.length - 1];
+    allData[kw] = records.filter(r => r.month === latestMonth);
+  }
+  console.log('✅ SERP 排名数据：' + serpItems.length + ' 条原始，保留最新月份');
 
   // 处理市场搜索量数据
   function safeJSON(v) { try { return v ? JSON.parse(v) : []; } catch(e) { return []; } }

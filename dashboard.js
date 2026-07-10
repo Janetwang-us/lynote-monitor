@@ -99,6 +99,22 @@ const server = http.createServer(async (req, res) => {
           month:   f['月份'] || '',
         });
       }
+      // 每个关键词只保留最新月份的记录（飞书里历史月份数据不删，但只展示最新）
+      const MONTH_IDX = {january:1,february:2,march:3,april:4,may:5,june:6,july:7,august:8,september:9,october:10,november:11,december:12};
+      function monthToNum(m) {
+        // 格式如 "June 2026 全球" → 202606
+        const parts = m.toLowerCase().split(' ');
+        const mo = MONTH_IDX[parts[0]] || 0;
+        const yr = parseInt(parts[1]) || 0;
+        return yr * 100 + mo;
+      }
+      for (const kw of Object.keys(grouped)) {
+        const records = grouped[kw];
+        if (records.length === 0) continue;
+        const months = [...new Set(records.map(r => r.month))].sort((a, b) => monthToNum(a) - monthToNum(b));
+        const latestMonth = months[months.length - 1];
+        grouped[kw] = records.filter(r => r.month === latestMonth);
+      }
       return send(res, 200, { data: grouped, summaries: loadCache() });
     } catch (e) {
       return send(res, 500, { error: e.message });
