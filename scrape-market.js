@@ -180,7 +180,7 @@ function parsePageText(lines, keyword) {
         const line = section[i];
         // 国家名：中文字符，非数字，非表头
         if (/^[一-鿿À-ɏ\w\s]{2,30}$/.test(line) &&
-            !/^(国家|按流量|Apr|May|对比|Worldwide|所有|更改|PoP)/.test(line) &&
+            !/^(国家|按流量|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|对比|Worldwide|所有|更改|PoP)/.test(line) &&
             !/^\d/.test(line)) {
           const vals = [];
           let j = i + 1;
