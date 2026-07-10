@@ -163,7 +163,7 @@ const server = http.createServer(async (req, res) => {
 
   if (req.url === '/api/summary' && req.method === 'POST') {
     try {
-      const { keyword, tableText, fullPrompt } = await readBody(req);
+      const { keyword, tableText, fullPrompt, dataMonth } = await readBody(req);
       const key = process.env.OPENAI_API_KEY;
       const base = (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
       if (!key) throw new Error('缺少 OPENAI_API_KEY');
@@ -180,6 +180,7 @@ const server = http.createServer(async (req, res) => {
       const summary = aiRes.data.choices?.[0]?.message?.content?.trim() || '无结果';
       const cache = loadCache();
       cache[keyword] = summary;
+      if (dataMonth) { cache.__months__ = cache.__months__ || {}; cache.__months__[keyword] = dataMonth; }
       saveCache(cache);
       return send(res, 200, { summary });
     } catch (e) {
