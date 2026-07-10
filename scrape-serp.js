@@ -72,7 +72,7 @@ async function saveToFeishu(token, fields) {
 async function scrapeSERP(page, keyword) {
   const encoded = encodeURIComponent(keyword);
   // URL 中月份固定为最新月，若需自动取当月可动态生成
-  const url = 'https://sim.3ue.com/#/digitalsuite/acquisition/keyword/organic/search/999/2026.05-2026.05/keywordAnalysis_2?keyword=' + encoded + '&tab=0&mtd=false&webSource=Total&selectedPageTab=Total&graphDuration=1m&timeGranularity=Weekly&graphType=1&category=All';
+  const url = 'https://sim.3ue.com/#/digitalsuite/acquisition/keyword/organic/search/999/2026.06-2026.06/keywordAnalysis_2?keyword=' + encoded + '&tab=0&mtd=false&webSource=Total&selectedPageTab=Total&graphDuration=1m&timeGranularity=Weekly&graphType=1&category=All';
   console.log('  → 抓取:', keyword);
 
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
