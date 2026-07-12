@@ -52,6 +52,7 @@
   .ai-card-title{font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px}
   .ai-badge{background:#4f6ef715;color:#4f6ef7;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600}
   .stale-badge{background:#fff3cd;color:#856404;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:500;cursor:default}
+  .summary-month{font-size:11px;color:#aaa;font-weight:400}
   .ai-body{font-size:13.5px;line-height:1.8;color:#444;white-space:pre-wrap;min-height:40px}
   .ai-body.loading{color:#aab;font-style:italic}
   .table-card{background:#fff;border-radius:12px;border:1px solid #e8eaf0;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.04)}
@@ -717,10 +718,12 @@ async function generateSummary(kw) {
     if (json.error) throw new Error(json.error);
     summaries[kw] = json.summary;
     if (!summaries.__months__) summaries.__months__ = {};
-    summaries.__months__[kw] = (allData[kw] || [])[0]?.month || '';
+    var newMonth = (allData[kw] || [])[0]?.month || '';
+    summaries.__months__[kw] = newMonth;
     el.className = 'ai-body';
     el.textContent = json.summary;
-    el.previousElementSibling && el.previousElementSibling.querySelector && removeStaleBadge(el.previousElementSibling);
+    var header = el.previousElementSibling;
+    if (header) setMonthLabel(header.querySelector('.ai-card-title'), newMonth, newMonth);
   } catch(e) {
     el.className = 'ai-body loading';
     el.textContent = '生成失败：' + e.message;
@@ -947,6 +950,29 @@ function removeStaleBadge(headerEl) {
   if (b) b.remove();
 }
 
+function setMonthLabel(titleEl, cachedMonth, currentMonth) {
+  if (!titleEl) return;
+  var label = titleEl.querySelector('.summary-month');
+  if (!label) {
+    label = document.createElement('span');
+    label.className = 'summary-month';
+    titleEl.appendChild(label);
+  }
+  var displayMonth = cachedMonth ? cachedMonth.replace(' 全球', '') : '';
+  label.textContent = displayMonth ? '生成于 ' + displayMonth : '';
+
+  var existingBadge = titleEl.querySelector('.stale-badge');
+  if (existingBadge) existingBadge.remove();
+  var isStale = currentMonth && (!cachedMonth || cachedMonth !== currentMonth);
+  if (isStale) {
+    var badge = document.createElement('span');
+    badge.className = 'stale-badge';
+    badge.title = cachedMonth ? ('摘要基于 ' + cachedMonth + ' 生成，当前数据已更新为 ' + currentMonth) : '摘要生成月份未知，当前数据为 ' + currentMonth;
+    badge.textContent = '⚠️ 数据已更新，建议重新生成';
+    titleEl.appendChild(badge);
+  }
+}
+
 function injectCachedSummaries() {
   var months = summaries.__months__ || {};
   KEYWORDS.forEach(function(kw, i) {
@@ -957,17 +983,8 @@ function injectCachedSummaries() {
         el.textContent = summaries[kw];
         var currentMonth = (allData[kw] || [])[0] && allData[kw][0].month || '';
         var cachedMonth = months[kw] || '';
-        var isStale = currentMonth && (!cachedMonth || cachedMonth !== currentMonth);
-        if (isStale) {
-          var header = el.previousElementSibling;
-          if (header && !header.querySelector('.stale-badge')) {
-            var badge = document.createElement('span');
-            badge.className = 'stale-badge';
-            badge.title = cachedMonth ? ('摘要基于 ' + cachedMonth + ' 数据生成，当前数据已更新为 ' + currentMonth) : '摘要生成月份未知，当前数据为 ' + currentMonth;
-            badge.textContent = '⚠️ 数据已更新，建议重新生成';
-            header.querySelector('.ai-card-title').appendChild(badge);
-          }
-        }
+        var header = el.previousElementSibling;
+        if (header) setMonthLabel(header.querySelector('.ai-card-title'), cachedMonth, currentMonth);
       }
     }
   });
@@ -979,17 +996,8 @@ function injectCachedSummaries() {
       var currentMonth = '';
       KEYWORDS.some(function(kw) { currentMonth = (allData[kw] || [])[0] && allData[kw][0].month || ''; return !!currentMonth; });
       var cachedMonth = months['__overall__'] || '';
-      var isOverallStale = currentMonth && (!cachedMonth || cachedMonth !== currentMonth);
-      if (isOverallStale) {
-        var header = el.previousElementSibling;
-        if (header && !header.querySelector('.stale-badge')) {
-          var badge = document.createElement('span');
-          badge.className = 'stale-badge';
-          badge.title = cachedMonth ? ('摘要基于 ' + cachedMonth + ' 数据生成，当前数据已更新为 ' + currentMonth) : '摘要生成月份未知，当前数据为 ' + currentMonth;
-          badge.textContent = '⚠️ 数据已更新，建议重新生成';
-          header.querySelector('.ai-card-title').appendChild(badge);
-        }
-      }
+      var header = el.previousElementSibling;
+      if (header) setMonthLabel(header.querySelector('.ai-card-title'), cachedMonth, currentMonth);
     }
   }
 }
@@ -1102,9 +1110,12 @@ async function generateOverallSummary() {
     if (json.error) throw new Error(json.error);
     summaries['__overall__'] = json.summary;
     if (!summaries.__months__) summaries.__months__ = {};
-    summaries.__months__['__overall__'] = (function(){ var m=''; KEYWORDS.some(function(kw){ m=(allData[kw]||[])[0]&&allData[kw][0].month||''; return !!m; }); return m; })();
+    var overallMonth = (function(){ var m=''; KEYWORDS.some(function(kw){ m=(allData[kw]||[])[0]&&allData[kw][0].month||''; return !!m; }); return m; })();
+    summaries.__months__['__overall__'] = overallMonth;
     el.className = 'ai-body';
     el.textContent = json.summary;
+    var header = el.previousElementSibling;
+    if (header) setMonthLabel(header.querySelector('.ai-card-title'), overallMonth, overallMonth);
   } catch(e) {
     el.className = 'ai-body loading';
     el.textContent = '生成失败：' + e.message;
