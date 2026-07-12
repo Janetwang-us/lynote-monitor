@@ -60,12 +60,35 @@ async function getFeishuToken() {
 }
 
 async function saveToFeishu(token, fields) {
-  const res = await axios.post(
-    'https://open.feishu.cn/open-apis/bitable/v1/apps/' + process.env.FEISHU_BASE_TOKEN + '/tables/' + process.env.FEISHU_TABLE_ID + '/records',
-    { fields },
-    { headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' } }
+  const base = process.env.FEISHU_BASE_TOKEN;
+  const table = process.env.FEISHU_TABLE_ID;
+  const filter = `AND(CurrentValue.[关键词]="${fields['关键词']}",CurrentValue.[月份]="${fields['月份']}",CurrentValue.[排名]=${fields['排名']})`;
+  const listRes = await axios.get(
+    `https://open.feishu.cn/open-apis/bitable/v1/apps/${base}/tables/${table}/records`,
+    { headers: { 'Authorization': 'Bearer ' + token }, params: { filter, page_size: 5 } }
   );
-  if (res.data.code !== 0) throw new Error(`飞书写入失败: ${res.data.msg} — ${res.data.error?.message || ''}`);
+  const existing = listRes.data.data?.items || [];
+  if (existing.length > 0) {
+    const [first, ...rest] = existing;
+    await axios.put(
+      `https://open.feishu.cn/open-apis/bitable/v1/apps/${base}/tables/${table}/records/${first.record_id}`,
+      { fields },
+      { headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' } }
+    );
+    for (const r of rest) {
+      await axios.delete(
+        `https://open.feishu.cn/open-apis/bitable/v1/apps/${base}/tables/${table}/records/${r.record_id}`,
+        { headers: { 'Authorization': 'Bearer ' + token } }
+      );
+    }
+  } else {
+    const res = await axios.post(
+      `https://open.feishu.cn/open-apis/bitable/v1/apps/${base}/tables/${table}/records`,
+      { fields },
+      { headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' } }
+    );
+    if (res.data.code !== 0) throw new Error(`飞书写入失败: ${res.data.msg}`);
+  }
 }
 
 // ── 核心抓取 ──────────────────────────────────────────────────────
