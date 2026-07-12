@@ -271,6 +271,7 @@ function authCheck(){
   </div>
 </div>
 <input type="file" id="cpFileInput" accept=".csv" multiple style="display:none" onchange="cpHandleFiles(this.files)">
+<input type="file" id="cpJsonImportInput" accept=".json" style="display:none" onchange="cpImportBackup(this.files[0])">
 
 <!-- 修改日期弹窗 -->
 <div class="overlay" id="cpEditDatesModal" style="display:none">
@@ -2090,7 +2091,11 @@ function cpParseCSV(text) {
 
 function cpInit() {
   try {
-    if (cpLoadFromStorage()) cpRenderAll();
+    if (cpData && Object.keys(cpData.competitors||{}).length > 0) {
+      cpRenderAll();
+    } else if (cpLoadFromStorage()) {
+      cpRenderAll();
+    }
   } catch(e) { cpData = null; }
 }
 
@@ -2106,6 +2111,9 @@ function renderCompetitorPagesPanel() {
     + '<div style="font-size:12px;color:#aab;line-height:1.7">支持一次多选（Ahrefs Top Pages 导出格式，UTF-16）<br>'
     + '文件名自动识别域名 · 可同时上传 Lynote.ai 自身数据</div>'
     + '</div></div>'
+    + '<div style="text-align:center;padding:8px 0 4px">'
+    + '<button class="btn btn-sm btn-outline" onclick="document.getElementById(\'cpJsonImportInput\').click()" style="font-size:12px">📥 从备份导入</button>'
+    + '</div>'
     + '<div id="cpContent" style="display:none;padding:20px"></div>'
     + '</div>';
 }
@@ -2251,6 +2259,54 @@ function cpClearAll() {
   cpActiveSub = 'overview';
 }
 
+function cpExportBackup() {
+  var backup = {};
+  var idxStr = localStorage.getItem(CP_INDEX_KEY);
+  if (!idxStr && !cpData) { alert('没有数据可导出'); return; }
+  if (idxStr) {
+    backup[CP_INDEX_KEY] = JSON.parse(idxStr);
+    var idx = backup[CP_INDEX_KEY];
+    (idx.domains || []).forEach(function(d) {
+      var s = localStorage.getItem(cpDomainKey(d));
+      if (s) backup[cpDomainKey(d)] = JSON.parse(s);
+    });
+  } else if (cpData) {
+    backup[CP_INDEX_KEY] = { currentDate: cpData.currentDate, prevDate: cpData.prevDate, totalCounts: cpData.totalCounts||{}, domains: Object.keys(cpData.competitors) };
+    Object.keys(cpData.competitors).forEach(function(d) {
+      var comp = cpData.competitors[d];
+      backup[cpDomainKey(d)] = { pages: comp.pages, exportedCount: comp.exportedCount, isLynote: comp.isLynote };
+    });
+  }
+  var blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = 'cp-backup-' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function cpImportBackup(file) {
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      var backup = JSON.parse(e.target.result);
+      if (!backup[CP_INDEX_KEY]) { alert('无效的备份文件'); return; }
+      Object.keys(backup).forEach(function(key) {
+        localStorage.setItem(key, JSON.stringify(backup[key]));
+      });
+      cpData = null;
+      cpInit();
+      alert('导入成功');
+    } catch(err) {
+      alert('导入失败：' + err.message);
+    }
+  };
+  reader.readAsText(file, 'utf-8');
+  document.getElementById('cpJsonImportInput').value = '';
+}
+
 function cpRenderAll() {
   if (!cpData || !Object.keys(cpData.competitors||{}).length) {
     var uz = document.getElementById('cpUploadZone'), ct = document.getElementById('cpContent');
@@ -2278,6 +2334,8 @@ function cpRenderAll() {
     + '<div style="display:flex;gap:8px;align-items:center">'
     + '<button class="btn btn-sm btn-outline" onclick="cpOpenEditDates()">✏️ 修改日期</button>'
     + '<button class="btn btn-sm btn-outline" onclick="document.getElementById(\'cpFileInput\').click()">⬆ 添加 / 更新竞品数据</button>'
+    + '<button class="btn btn-sm btn-outline" onclick="cpExportBackup()">📤 导出备份</button>'
+    + '<button class="btn btn-sm btn-outline" onclick="document.getElementById(\'cpJsonImportInput\').click()">📥 导入备份</button>'
     + '<button class="btn btn-sm btn-green" id="cpAllAiBtn" onclick="cpGenerateAllAI()">⚡ 全部分析</button>'
     + '<button class="btn btn-sm btn-outline" style="color:#e53935;border-color:#fca5a5" onclick="cpClearAll()">🗑 清空所有</button>'
     + '</div>'

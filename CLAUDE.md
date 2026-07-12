@@ -26,6 +26,14 @@ Lynote.ai 竞品监控看板。唯一入口文件：`dashboard.html`。数据存
 - TAB 切换功能
 - API key 配置相关代码
 
+## 竞品页面分析（cpData）改动边界
+- 允许：在竞品面板操作栏新增「导出备份」「导入备份」按钮
+- 允许：导出时直接读 localStorage 的 `cp_index_v2` 和 `cp_dom_*` key，打包成 JSON 下载
+- 允许：导入时直接把 JSON 写回 localStorage 对应 key，再调用 `cpRenderAll()` 刷新显示
+- **不允许**：调用或修改 `cpSaveToStorage` / `cpLoadFromStorage`
+- **不允许**：改动 CSV 上传解析逻辑
+- **不允许**：改动 cpData 的数据结构
+
 ## 代码风格
 - 不加注释（除非逻辑极其不直观）
 - 不写多余的错误处理
