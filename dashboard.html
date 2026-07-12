@@ -543,15 +543,16 @@ function renderOverallPanel() {
   KEYWORDS.forEach(function(kw) {
     (allData[kw] || []).forEach(function(r) {
       if (!r.domain) return;
-      if (!domainMap[r.domain]) domainMap[r.domain] = { kwData: {}, totalClicks: 0 };
+      if (!domainMap[r.domain]) domainMap[r.domain] = { kwData: {}, kwChange: {}, totalClicks: 0 };
       domainMap[r.domain].kwData[kw] = r.rank;
+      domainMap[r.domain].kwChange[kw] = r.change;
       domainMap[r.domain].totalClicks += (Number(r.clicks) || 0);
     });
   });
 
   var all = Object.keys(domainMap).map(function(domain) {
     var d = domainMap[domain];
-    return { domain: domain, kwCount: Object.keys(d.kwData).length, totalClicks: d.totalClicks, kwData: d.kwData };
+    return { domain: domain, kwCount: Object.keys(d.kwData).length, totalClicks: d.totalClicks, kwData: d.kwData, kwChange: d.kwChange };
   }).filter(function(d) { return d.kwCount >= 2; });
 
   all.sort(function(a, b) {
@@ -591,8 +592,15 @@ function renderOverallPanel() {
   all.forEach(function(d) {
     var crown = d.kwCount === maxKwCount ? ' 👑' : '';
     var tags = Object.keys(d.kwData).map(function(kw) {
+      var chg = parseFloat(d.kwChange[kw]);
+      var chgHtml = '';
+      if (!isNaN(chg)) {
+        var color = chg > 0 ? '#16a34a' : chg < 0 ? '#dc2626' : '#888';
+        var arrow = chg > 0 ? '↑' : chg < 0 ? '↓' : '';
+        chgHtml = ' <span style="color:' + color + ';font-weight:600">' + arrow + Math.abs(chg).toFixed(1) + '%</span>';
+      }
       return '<span style="display:inline-block;background:#eef0ff;color:#4f6ef7;padding:2px 7px;border-radius:4px;font-size:11px;margin:2px">'
-        + esc(kw) + ' <b>#' + d.kwData[kw] + '</b></span>';
+        + esc(kw) + ' <b>#' + d.kwData[kw] + '</b>' + chgHtml + '</span>';
     }).join('');
     html += '<tr>'
       + '<td class="domain"><a href="https://' + esc(d.domain) + '" target="_blank">' + esc(d.domain) + '</a>' + crown + '</td>'
@@ -965,7 +973,24 @@ function injectCachedSummaries() {
   });
   if (summaries['__overall__']) {
     var el = document.getElementById('ai-overall');
-    if (el) { el.className = 'ai-body'; el.textContent = summaries['__overall__']; }
+    if (el) {
+      el.className = 'ai-body';
+      el.textContent = summaries['__overall__'];
+      var currentMonth = '';
+      KEYWORDS.some(function(kw) { currentMonth = (allData[kw] || [])[0] && allData[kw][0].month || ''; return !!currentMonth; });
+      var cachedMonth = months['__overall__'] || '';
+      var isOverallStale = currentMonth && (!cachedMonth || cachedMonth !== currentMonth);
+      if (isOverallStale) {
+        var header = el.previousElementSibling;
+        if (header && !header.querySelector('.stale-badge')) {
+          var badge = document.createElement('span');
+          badge.className = 'stale-badge';
+          badge.title = cachedMonth ? ('摘要基于 ' + cachedMonth + ' 数据生成，当前数据已更新为 ' + currentMonth) : '摘要生成月份未知，当前数据为 ' + currentMonth;
+          badge.textContent = '⚠️ 数据已更新，建议重新生成';
+          header.querySelector('.ai-card-title').appendChild(badge);
+        }
+      }
+    }
   }
 }
 
@@ -1071,11 +1096,13 @@ async function generateOverallSummary() {
     var res = await fetch('/api/summary', {
       method: 'POST',
       headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({ keyword: '__overall__', fullPrompt: fullPrompt })
+      body: JSON.stringify({ keyword: '__overall__', fullPrompt: fullPrompt, dataMonth: (function(){ var m=''; KEYWORDS.some(function(kw){ m=(allData[kw]||[])[0]&&allData[kw][0].month||''; return !!m; }); return m; })() })
     });
     var json = await res.json();
     if (json.error) throw new Error(json.error);
     summaries['__overall__'] = json.summary;
+    if (!summaries.__months__) summaries.__months__ = {};
+    summaries.__months__['__overall__'] = (function(){ var m=''; KEYWORDS.some(function(kw){ m=(allData[kw]||[])[0]&&allData[kw][0].month||''; return !!m; }); return m; })();
     el.className = 'ai-body';
     el.textContent = json.summary;
   } catch(e) {
