@@ -288,9 +288,16 @@ async function connectBrowser(retries = 3) {
   throw new Error('无法连接浏览器 CDP，请确保 Chrome 已开启 --remote-debugging-port=9222');
 }
 
+const BLOCK_DOMAINS = ['facebook.com', 'connect.facebook.net', 'fbcdn.net', 'facebook.net'];
+
 async function getIsolatedPage(browser) {
   const ctx = browser.contexts()[0] || await browser.newContext();
   const page = await ctx.newPage();
+  await page.route('**/*', (route) => {
+    const url = route.request().url();
+    if (BLOCK_DOMAINS.some(d => url.includes(d))) return route.abort();
+    return route.continue();
+  });
   return { page, cleanup: async () => { try { await page.close(); } catch {} } };
 }
 

@@ -1,0 +1,631 @@
+<title>Lynote Monitor 系统文档</title>
+<style>
+:root {
+  --bg: #F2F4FA;
+  --surface: #FFFFFF;
+  --surface-2: #F7F9FE;
+  --border: #DCE2F0;
+  --border-sub: #EBF0FA;
+  --text: #18243E;
+  --text-2: #4A587A;
+  --text-3: #8E9EC0;
+  --accent: #4F6EF7;
+
+  --src:    #0D9373; --src-bg: #EDFAF6; --src-bd: #9EECD9;
+  --proc:   #B86B0A; --proc-bg:#FFF8EC; --proc-bd:#F6D588;
+  --store:  #7233E0; --store-bg:#F4F0FE;--store-bd:#C4AFFA;
+  --disp:   #2055C8; --disp-bg: #EEF4FF;--disp-bd:#A5C0F5;
+  --ai:     #C0368A; --ai-bg:  #FEF0F8; --ai-bd:  #F2AEDE;
+
+  --mono: 'SF Mono','Fira Code',Consolas,monospace;
+  --sans: system-ui,-apple-system,'Segoe UI',sans-serif;
+  --r: 5px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:#0D1526; --surface:#162035; --surface-2:#1B2845;
+    --border:#243050; --border-sub:#1C2A44;
+    --text:#D8E2F8; --text-2:#7E96C8; --text-3:#3E5480;
+    --src:#2DD8A8; --src-bg:rgba(13,147,115,.14); --src-bd:rgba(13,147,115,.35);
+    --proc:#F5C347; --proc-bg:rgba(184,107,10,.14); --proc-bd:rgba(184,107,10,.35);
+    --store:#B48BFF; --store-bg:rgba(114,51,224,.14); --store-bd:rgba(114,51,224,.35);
+    --disp:#6DA0FF; --disp-bg:rgba(32,85,200,.14); --disp-bd:rgba(32,85,200,.35);
+    --ai:#F07ED0; --ai-bg:rgba(192,54,138,.14); --ai-bd:rgba(192,54,138,.35);
+  }
+}
+:root[data-theme="dark"] {
+  --bg:#0D1526; --surface:#162035; --surface-2:#1B2845;
+  --border:#243050; --border-sub:#1C2A44;
+  --text:#D8E2F8; --text-2:#7E96C8; --text-3:#3E5480;
+  --src:#2DD8A8; --src-bg:rgba(13,147,115,.14); --src-bd:rgba(13,147,115,.35);
+  --proc:#F5C347; --proc-bg:rgba(184,107,10,.14); --proc-bd:rgba(184,107,10,.35);
+  --store:#B48BFF; --store-bg:rgba(114,51,224,.14); --store-bd:rgba(114,51,224,.35);
+  --disp:#6DA0FF; --disp-bg:rgba(32,85,200,.14); --disp-bd:rgba(32,85,200,.35);
+  --ai:#F07ED0; --ai-bg:rgba(192,54,138,.14); --ai-bd:rgba(192,54,138,.35);
+}
+:root[data-theme="light"] {
+  --bg:#F2F4FA; --surface:#fff; --surface-2:#F7F9FE;
+  --border:#DCE2F0; --border-sub:#EBF0FA;
+  --text:#18243E; --text-2:#4A587A; --text-3:#8E9EC0;
+  --src:#0D9373; --src-bg:#EDFAF6; --src-bd:#9EECD9;
+  --proc:#B86B0A; --proc-bg:#FFF8EC; --proc-bd:#F6D588;
+  --store:#7233E0; --store-bg:#F4F0FE; --store-bd:#C4AFFA;
+  --disp:#2055C8; --disp-bg:#EEF4FF; --disp-bd:#A5C0F5;
+  --ai:#C0368A; --ai-bg:#FEF0F8; --ai-bd:#F2AEDE;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);font-size:13.5px;line-height:1.6;padding:44px 20px 80px}
+a{color:var(--accent)}
+
+.page{max-width:1080px;margin:0 auto}
+
+/* ── Header ── */
+.hdr{border-bottom:1px solid var(--border);padding-bottom:28px;margin-bottom:40px}
+.hdr-eye{font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:10px}
+.hdr h1{font-size:26px;font-weight:700;line-height:1.2;text-wrap:balance;color:var(--text)}
+.hdr-sub{margin-top:8px;font-size:14px;color:var(--text-2)}
+.hdr-meta{margin-top:18px;display:flex;gap:28px;flex-wrap:wrap;font-size:11px;font-family:var(--mono);color:var(--text-3)}
+.hdr-stat{display:flex;flex-direction:column;gap:2px}
+.hdr-stat strong{font-size:17px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
+
+/* ── Section ── */
+.sec{margin-bottom:48px}
+.sec-title{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);margin-bottom:14px;padding-bottom:8px;border-bottom:1px solid var(--border-sub)}
+
+/* ── Legend ── */
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:18px}
+.leg{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--text-2)}
+.leg-swatch{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+
+/* ── Pipeline table ── */
+.pipe-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;overflow-x:auto}
+table.pipe{width:100%;border-collapse:collapse;min-width:680px}
+table.pipe thead th{
+  padding:9px 14px;font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--text-3);background:var(--surface-2);border-bottom:1px solid var(--border);text-align:left
+}
+table.pipe thead th.th-arrow{width:32px;padding:0}
+table.pipe tbody tr{border-bottom:1px solid var(--border-sub)}
+table.pipe tbody tr:last-child{border-bottom:none}
+table.pipe tbody td{padding:12px 14px;vertical-align:middle}
+table.pipe tbody td.td-arrow{text-align:center;color:var(--text-3);font-size:15px;padding:0;width:32px}
+
+.nd{display:flex;flex-direction:column;gap:2px}
+.nd-name{font-size:12.5px;font-weight:600;line-height:1.3}
+.nd-code{font-size:10.5px;font-family:var(--mono);opacity:.8;line-height:1.4}
+.nd-note{font-size:11px;color:var(--text-3);line-height:1.4;margin-top:1px}
+
+/* Pipeline cell variants */
+.c-src  {background:var(--src-bg);border-left:3px solid var(--src-bd)}
+.c-src  .nd-name{color:var(--src)}
+.c-proc {background:var(--proc-bg);border-left:3px solid var(--proc-bd)}
+.c-proc .nd-name{color:var(--proc)}
+.c-store{background:var(--store-bg);border-left:3px solid var(--store-bd)}
+.c-store .nd-name{color:var(--store)}
+.c-disp {background:var(--disp-bg);border-left:3px solid var(--disp-bd)}
+.c-disp .nd-name{color:var(--disp)}
+.c-ai   {background:var(--ai-bg);border-left:3px solid var(--ai-bd)}
+.c-ai   .nd-name{color:var(--ai)}
+
+/* ── Module cards ── */
+.mod-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:700px){.mod-grid{grid-template-columns:1fr}}
+
+.mod{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.mod-hdr{padding:13px 16px 11px;border-bottom:1px solid var(--border-sub);display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.mod-title{font-size:13.5px;font-weight:700;color:var(--text);line-height:1.3}
+.mod-trigger{font-size:10px;font-weight:700;font-family:var(--mono);padding:2px 7px;border-radius:3px;white-space:nowrap;flex-shrink:0;margin-top:2px}
+.trig-manual{background:var(--proc-bg);color:var(--proc);border:1px solid var(--proc-bd)}
+.trig-auto  {background:var(--src-bg);color:var(--src);border:1px solid var(--src-bd)}
+.trig-click {background:var(--ai-bg);color:var(--ai);border:1px solid var(--ai-bd)}
+.trig-upload{background:var(--disp-bg);color:var(--disp);border:1px solid var(--disp-bd)}
+
+.mod-body{padding:13px 16px}
+.field{display:flex;gap:10px;margin-bottom:9px;align-items:flex-start;font-size:12px}
+.field:last-child{margin-bottom:0}
+.fl{width:68px;flex-shrink:0;color:var(--text-3);font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding-top:2px}
+.fv{color:var(--text-2);flex:1;line-height:1.5}
+
+.code{font-family:var(--mono);font-size:10.5px;background:var(--surface-2);border:1px solid var(--border-sub);border-radius:3px;padding:1px 5px;color:var(--text);white-space:nowrap}
+.tag{display:inline-block;font-family:var(--mono);font-size:10px;background:var(--surface-2);border:1px solid var(--border);border-radius:3px;padding:1px 5px;color:var(--text-2);margin:1px 2px 1px 0}
+
+.mod-divider{height:1px;background:var(--border-sub);margin:10px 0}
+
+/* ── Trigger cheat sheet ── */
+.cheat{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.cheat-row{display:grid;grid-template-columns:180px 1fr 1fr;gap:0;border-bottom:1px solid var(--border-sub)}
+.cheat-row:last-child{border-bottom:none}
+.cheat-row.cheat-head{background:var(--surface-2)}
+.cheat-cell{padding:10px 16px;font-size:12px;color:var(--text-2)}
+.cheat-head .cheat-cell{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text-3)}
+.cheat-name{font-weight:600;color:var(--text);font-size:12.5px}
+pre.cmd{margin:0;font-family:var(--mono);font-size:11px;background:var(--surface-2);border:1px solid var(--border-sub);border-radius:3px;padding:4px 8px;color:var(--text);overflow-x:auto;white-space:pre}
+
+.note-box{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r);padding:12px 16px;margin-top:14px;font-size:12px;color:var(--text-2);line-height:1.6}
+.note-box strong{color:var(--text);font-weight:600}
+</style>
+
+<div class="page">
+
+  <!-- Header -->
+  <div class="hdr">
+    <div class="hdr-eye">Lynote Monitor · 技术文档</div>
+    <h1>系统架构与取数说明</h1>
+    <div class="hdr-sub">各看板的数据来源、采集逻辑、存储位置与展示方式一览</div>
+    <div class="hdr-meta">
+      <div class="hdr-stat"><strong>5</strong>功能模块</div>
+      <div class="hdr-stat"><strong>4</strong>张飞书表</div>
+      <div class="hdr-stat"><strong>3</strong>个采集脚本</div>
+      <div class="hdr-stat"><strong>1</strong>个本地 JSON 缓存</div>
+      <div class="hdr-stat"><strong>1</strong>个 localStorage</div>
+    </div>
+  </div>
+
+  <!-- SECTION: Flow diagram -->
+  <div class="sec">
+    <div class="sec-title">数据流向图</div>
+
+    <div class="legend">
+      <div class="leg"><div class="leg-swatch" style="background:var(--src)"></div>数据来源（外部）</div>
+      <div class="leg"><div class="leg-swatch" style="background:var(--proc)"></div>采集 / 处理脚本</div>
+      <div class="leg"><div class="leg-swatch" style="background:var(--store)"></div>存储</div>
+      <div class="leg"><div class="leg-swatch" style="background:var(--disp)"></div>看板展示</div>
+      <div class="leg"><div class="leg-swatch" style="background:var(--ai)"></div>AI 处理</div>
+    </div>
+
+    <div class="pipe-wrap">
+      <table class="pipe">
+        <colgroup>
+          <col style="width:22%"><col style="width:32px">
+          <col style="width:24%"><col style="width:32px">
+          <col style="width:24%"><col style="width:32px">
+          <col>
+        </colgroup>
+        <thead>
+          <tr>
+            <th>数据来源</th>
+            <th class="th-arrow"></th>
+            <th>采集 / 处理</th>
+            <th class="th-arrow"></th>
+            <th>存储</th>
+            <th class="th-arrow"></th>
+            <th>看板展示</th>
+          </tr>
+        </thead>
+        <tbody>
+
+          <!-- Row 1: SERP -->
+          <tr>
+            <td class="c-src">
+              <div class="nd">
+                <div class="nd-name">SimilarWeb SERP</div>
+                <div class="nd-code">similarweb.com</div>
+                <div class="nd-note">已登录的 Chrome 会话</div>
+              </div>
+            </td>
+            <td class="td-arrow">→</td>
+            <td class="c-proc">
+              <div class="nd">
+                <div class="nd-name">scrape-serp.js</div>
+                <div class="nd-code">Playwright CDP :9222</div>
+                <div class="nd-note">逐关键词抓取前 20 名域名、流量、变化率；upsert（同关键词+月份不重复写）</div>
+              </div>
+            </td>
+            <td class="td-arrow">→</td>
+            <td class="c-store">
+              <div class="nd">
+                <div class="nd-name">飞书表① SERP排名</div>
+                <div class="nd-code">tbl1iqJarGjQjcBM</div>
+                <div class="nd-note">字段：关键词、月份、排名、域、域名搜索点击次数、更改%</div>
+              </div>
+            </td>
+            <td class="td-arrow">→</td>
+            <td class="c-disp">
+              <div class="nd">
+                <div class="nd-name">关键词面板 ×9</div>
+                <div class="nd-code">/api/data → allData</div>
+                <div class="nd-note">server 只保留每个关键词最新月份的记录再返回；整体视图汇总矩阵</div>
+              </div>
+            </td>
+          </tr>
+
+          <!-- Row 2: Market -->
+          <tr>
+            <td class="c-src">
+              <div class="nd">
+                <div class="nd-name">SimilarWeb 市场</div>
+                <div class="nd-code">Market Intelligence</div>
+                <div class="nd-note">搜索量概览页 + 关键词弹窗</div>
+              </div>
+            </td>
+            <td class="td-arrow">→</td>
+            <td class="c-proc">
+              <div class="nd">
+                <div class="nd-name">scrape-market.js</div>
+                <div class="nd-code">Playwright CDP :9222</div>
+                <div class="nd-note">抓总搜索量、环比%、前5国家分布、新兴 / 下滑关键词列表；upsert 同关键词</div>
+              </div>
+            </td>
+            <td class="td-arrow">→</td>
+            <td class="c-store">
+              <div class="nd">
+                <div class="nd-name">飞书表② 市场数据</div>
+                <div class="nd-code">tblD54xHrhuZWyMU</div>
+                <div class="nd-note">字段：月份、本月搜索量、上月搜索量、环比%、前5国家JSON、新兴/下滑关键词JSON</div>
+              </div>
+            </td>
+            <td class="td-arrow">→</td>
+            <td class="c-disp">
+              <div class="nd">
+                <div class="nd-name">关键词面板下方</div>
+                <div class="nd-code">/api/market → marketData</div>
+                <div class="nd-note">renderKeywordMarketSection 嵌入每个关键词 SERP 表下方；整体视图也显示</div>
+              </div>
+            </td>
+          </tr>
+
+          <!-- Row 3: Pricing -->
+          <tr>
+            <td class="c-src">
+              <div class="nd">
+                <div class="nd-name">竞品定价页面</div>
+                <div class="nd-code">各域名 /pricing</div>
+                <div class="nd-note">scrape 有定价页的竞品，月付 + 年付视图分别截图</div>
+              </div>
+            </td>
+            <td class="td-arrow">→</td>
+            <td class="c-proc">
+              <div class="nd">
+                <div class="nd-name">scrape-pricing.js</div>
+                <div class="nd-code">Playwright CDP + GPT-4o Vision</div>
+                <div class="nd-note">打开定价页 → 点月付/年付切换 → 截图 → 发给 GPT-4o Vision 提取套餐结构 → 对比旧价检测变动；Facebook 请求自动拦截</div>
+              </div>
+            </td>
+            <td class="td-arrow">→</td>
+            <td class="c-store">
+              <div class="nd">
+                <div class="nd-name">飞书表③ 定价 + screenshots/</div>
+                <div class="nd-code">tbl47VsO9mDofco2</div>
+                <div class="nd-note">字段：套餐概览、个人月付价、个人年付价、最低月价、价格变动、定价详情JSON；截图存本地</div>
+              </div>
+            </td>
+            <td class="td-arrow">→</td>
+            <td class="c-disp">
+              <div class="nd">
+                <div class="nd-name">💰 竞品定价 Tab</div>
+                <div class="nd-code">/api/pricing → pricingData</div>
+                <div class="nd-note">renderPricingPanel；展示价格、套餐对比、截图预览；标红价格变动的竞品</div>
+              </div>
+            </td>
+          </tr>
+
+          <!-- Row 4: Competitor pages / Ahrefs -->
+          <tr>
+            <td class="c-src">
+              <div class="nd">
+                <div class="nd-name">Ahrefs CSV 导出</div>
+                <div class="nd-code">手动导出上传</div>
+                <div class="nd-note">每次人工从 Ahrefs 导出，拖拽到看板触发解析</div>
+              </div>
+            </td>
+            <td class="td-arrow">→</td>
+            <td class="c-proc">
+              <div class="nd">
+                <div class="nd-name">前端 JS 解析</div>
+                <div class="nd-code">dashboard.html</div>
+                <div class="nd-note">纯客户端：解析 CSV → 识别新增页面 / 涨量 / 跌量；数据全在浏览器内处理，不经过 server</div>
+              </div>
+            </td>
+            <td class="td-arrow">→</td>
+            <td class="c-store">
+              <div class="nd">
+                <div class="nd-name">localStorage</div>
+                <div class="nd-code">cp_index_v2 + cp_dom_&lt;域名&gt;</div>
+                <div class="nd-note">每个竞品一个独立 key，另存目录索引；导出备份为 JSON，可跨浏览器迁移</div>
+              </div>
+            </td>
+            <td class="td-arrow">→</td>
+            <td class="c-disp">
+              <div class="nd">
+                <div class="nd-name">🔍 竞品页面分析 Tab</div>
+                <div class="nd-code">cpData → cpRenderAll()</div>
+                <div class="nd-note">按竞品逐个展示新页面/涨量/跌量；子页面可切换各竞品详情</div>
+              </div>
+            </td>
+          </tr>
+
+          <!-- Row 5: AI analysis -->
+          <tr>
+            <td class="c-ai">
+              <div class="nd">
+                <div class="nd-name">SERP / 竞品数据</div>
+                <div class="nd-code">allData / cpData</div>
+                <div class="nd-note">点击"生成分析"或"全部分析"按钮触发</div>
+              </div>
+            </td>
+            <td class="td-arrow">→</td>
+            <td class="c-ai">
+              <div class="nd">
+                <div class="nd-name">/api/summary → apimart.ai</div>
+                <div class="nd-code">GPT-4o · SSE 流式解析</div>
+                <div class="nd-note">SERP AI：拼表格文本发 GPT → 缓存 ai-cache.json<br>竞品 AI：cpGenerateAI() 构造 prompt → 解析返回 → 自动 POST /api/cp-history</div>
+              </div>
+            </td>
+            <td class="td-arrow">→</td>
+            <td class="c-store">
+              <div class="nd">
+                <div class="nd-name">ai-cache.json + 飞书表④</div>
+                <div class="nd-code">tblkiL3wFO6iIRv9</div>
+                <div class="nd-note">SERP 摘要写 ai-cache.json；竞品 AI 分析按「域名+月份」upsert 飞书历史表</div>
+              </div>
+            </td>
+            <td class="td-arrow">→</td>
+            <td class="c-disp">
+              <div class="nd">
+                <div class="nd-name">AI 卡片 + 📋 历史追踪</div>
+                <div class="nd-code">ai-N div · cpLoadHistory()</div>
+                <div class="nd-note">关键词面板顶部 AI 卡片（缓存优先，刷新无需重新生成）；历史追踪侧边栏按月展示各竞品分析</div>
+              </div>
+            </td>
+          </tr>
+
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- SECTION: Module reference -->
+  <div class="sec">
+    <div class="sec-title">各模块取数说明</div>
+    <div class="mod-grid">
+
+      <!-- M1: SERP关键词分析 -->
+      <div class="mod">
+        <div class="mod-hdr">
+          <div class="mod-title">关键词排名分析（SERP）</div>
+          <div class="mod-trigger trig-manual">node scrape-serp.js</div>
+        </div>
+        <div class="mod-body">
+          <div class="field">
+            <div class="fl">数据源</div>
+            <div class="fv">SimilarWeb SERP 页面（需已登录 Chrome，持有会话 Cookie）</div>
+          </div>
+          <div class="field">
+            <div class="fl">关键词</div>
+            <div class="fv">
+              <span class="tag">ai detector</span><span class="tag">humanize ai</span><span class="tag">youtube transcript</span>
+              <span class="tag">compress image</span><span class="tag">compress pdf</span><span class="tag">+4 个</span>
+            </div>
+          </div>
+          <div class="field">
+            <div class="fl">抓取逻辑</div>
+            <div class="fv">Playwright 通过 CDP 控制 Chrome，访问每个关键词的 SimilarWeb SERP URL，解析页面取前 20 名竞品的排名、域名、月点击量、环比变化率、最高排名 URL</div>
+          </div>
+          <div class="mod-divider"></div>
+          <div class="field">
+            <div class="fl">去重规则</div>
+            <div class="fv">同「关键词 + 月份」组合先查询，存在则 update，否则 insert（飞书 filter upsert）</div>
+          </div>
+          <div class="field">
+            <div class="fl">存储</div>
+            <div class="fv"><span class="code">tbl1iqJarGjQjcBM</span></div>
+          </div>
+          <div class="field">
+            <div class="fl">Server 处理</div>
+            <div class="fv"><span class="code">/api/data</span> 读全量记录 → 每个关键词只保留最新月份的行返回给前端（历史数据保留在飞书，看板只展示最新快照）</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- M2: 市场搜索量 -->
+      <div class="mod">
+        <div class="mod-hdr">
+          <div class="mod-title">市场搜索量分析</div>
+          <div class="mod-trigger trig-manual">node scrape-market.js</div>
+        </div>
+        <div class="mod-body">
+          <div class="field">
+            <div class="fl">数据源</div>
+            <div class="fv">SimilarWeb Market Intelligence 的「关键词」板块（需登录）</div>
+          </div>
+          <div class="field">
+            <div class="fl">抓取内容</div>
+            <div class="fv">本月 / 上月总搜索量、环比变化%、前5国家分布、新兴关键词列表（含月搜索量）、下滑关键词列表</div>
+          </div>
+          <div class="field">
+            <div class="fl">抓取逻辑</div>
+            <div class="fv">Playwright 打开 Market 页 → 读取页面文本（不依赖 CSS 选择器，用文本解析）→ 逐一点击关键词卡片读取弹窗详细列表</div>
+          </div>
+          <div class="mod-divider"></div>
+          <div class="field">
+            <div class="fl">存储</div>
+            <div class="fv"><span class="code">tblD54xHrhuZWyMU</span> 字段均为 JSON 格式存储列表</div>
+          </div>
+          <div class="field">
+            <div class="fl">展示位置</div>
+            <div class="fv">每个关键词 SERP 面板下方的"市场搜索量"小节（<span class="code">renderKeywordMarketSection</span>），整体视图顶部卡片</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- M3: 竞品定价 -->
+      <div class="mod">
+        <div class="mod-hdr">
+          <div class="mod-title">竞品定价监控</div>
+          <div class="mod-trigger trig-manual">node scrape-pricing.js</div>
+        </div>
+        <div class="mod-body">
+          <div class="field">
+            <div class="fl">数据源</div>
+            <div class="fv">各竞品官网定价页（飞书表③中「状态=有定价页」的记录提供 URL）</div>
+          </div>
+          <div class="field">
+            <div class="fl">采集逻辑</div>
+            <div class="fv">
+              ① Playwright 打开定价页，自动识别并点击「月付/年付」切换按钮<br>
+              ② 截图定价区域（<span class="code">capturePricingSection</span>）<br>
+              ③ 将截图 Base64 发送给 GPT-4o Vision，返回 JSON 格式套餐结构<br>
+              ④ 对比飞书中已存的旧价格，生成价格变动描述
+            </div>
+          </div>
+          <div class="field">
+            <div class="fl">Facebook</div>
+            <div class="fv">所有 <span class="code">facebook.com / fbcdn.net</span> 请求在页面加载前被 <span class="code">page.route()</span> 拦截丢弃，防止超时</div>
+          </div>
+          <div class="mod-divider"></div>
+          <div class="field">
+            <div class="fl">存储</div>
+            <div class="fv"><span class="code">tbl47VsO9mDofco2</span> + 本地 <span class="code">screenshots/</span> 目录（JPEG）</div>
+          </div>
+          <div class="field">
+            <div class="fl">展示位置</div>
+            <div class="fv"><span class="code">/api/pricing</span> → <span class="code">💰 竞品定价</span> Tab；截图由 <span class="code">/screenshots/*.jpg</span> 静态路由服务</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- M4: 竞品页面分析 -->
+      <div class="mod">
+        <div class="mod-hdr">
+          <div class="mod-title">竞品页面分析（Ahrefs）</div>
+          <div class="mod-trigger trig-upload">手动上传 CSV</div>
+        </div>
+        <div class="mod-body">
+          <div class="field">
+            <div class="fl">数据源</div>
+            <div class="fv">从 Ahrefs 手动导出「所有页面」CSV，拖拽上传到看板</div>
+          </div>
+          <div class="field">
+            <div class="fl">处理逻辑</div>
+            <div class="fv">纯前端 JS 解析 CSV，识别当期数据（<span class="code">currentDate</span>）与上期数据（<span class="code">prevDate</span>），对每个竞品计算新增页面、涨量页面、跌量页面，无需经过 server</div>
+          </div>
+          <div class="field">
+            <div class="fl">存储方式</div>
+            <div class="fv">
+              <span class="code">cp_index_v2</span>：目录（含域名列表、日期元信息）<br>
+              <span class="code">cp_dom_&lt;域名&gt;</span>：每个竞品独立 key，按需读写<br>
+              <small style="color:var(--text-3)">超出 localStorage 5MB 上限时会 console 警告，可用「导出备份」迁移</small>
+            </div>
+          </div>
+          <div class="mod-divider"></div>
+          <div class="field">
+            <div class="fl">备份迁移</div>
+            <div class="fv">「导出备份」读取所有 <span class="code">cp_*</span> key 打包为 JSON 下载；「导入备份」写回 localStorage 并调用 <span class="code">cpRenderAll()</span> 刷新</div>
+          </div>
+          <div class="field">
+            <div class="fl">展示位置</div>
+            <div class="fv"><span class="code">🔍 竞品页面分析</span> Tab，子 Tab 切换各竞品；页面在 <span class="code">cpInit()</span> 时优先用内存数据，刷新不丢失</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- M5: AI分析 (SERP) -->
+      <div class="mod">
+        <div class="mod-hdr">
+          <div class="mod-title">AI 策略摘要（关键词）</div>
+          <div class="mod-trigger trig-click">点击「生成分析」</div>
+        </div>
+        <div class="mod-body">
+          <div class="field">
+            <div class="fl">触发方式</div>
+            <div class="fv">每个关键词面板顶部「✨ 生成分析」按钮；整体视图有「✨ 生成整体分析」</div>
+          </div>
+          <div class="field">
+            <div class="fl">处理链路</div>
+            <div class="fv">
+              前端拼装当前关键词 SERP 表格文本 → POST <span class="code">/api/summary</span> →<br>
+              server 调用 apimart.ai（GPT-4o）→ 响应为 SSE 流式格式 →<br>
+              server 逐行解析 <span class="code">delta.content</span> 拼接完整文本 → 返回前端
+            </div>
+          </div>
+          <div class="field">
+            <div class="fl">缓存</div>
+            <div class="fv"><span class="code">ai-cache.json</span>（本地文件）：key = 关键词，每次生成后覆盖；下次加载数据时随 <span class="code">/api/data</span> 响应一起返回，无需重新生成</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- M6: AI历史追踪 -->
+      <div class="mod">
+        <div class="mod-hdr">
+          <div class="mod-title">竞品 AI 分析 · 历史追踪</div>
+          <div class="mod-trigger trig-click">点击「AI 分析」自动保存</div>
+        </div>
+        <div class="mod-body">
+          <div class="field">
+            <div class="fl">触发方式</div>
+            <div class="fv">竞品页面分析中对某个竞品点击「AI 分析」按钮，生成完成后自动保存，无需手动操作</div>
+          </div>
+          <div class="field">
+            <div class="fl">处理链路</div>
+            <div class="fv">
+              <span class="code">cpGenerateAI(domain)</span> 构造 prompt（含新页面列表、流量统计）→<br>
+              POST <span class="code">/api/summary</span> → GPT-4o SSE 解析 →<br>
+              自动 POST <span class="code">/api/cp-history</span>（域名+月份+AI文本+流量数据）→<br>
+              server 做 upsert：同域名+月份已存在则 update，否则 insert
+            </div>
+          </div>
+          <div class="field">
+            <div class="fl">存储</div>
+            <div class="fv"><span class="code">tblkiL3wFO6iIRv9</span> 飞书历史表，字段：域名、月份、AI分析文本、当期流量、上期流量、变化幅度%、新增页面数、数据周期、保存时间</div>
+          </div>
+          <div class="mod-divider"></div>
+          <div class="field">
+            <div class="fl">展示位置</div>
+            <div class="fv"><span class="code">📋 历史追踪</span> 子 Tab（在竞品页面分析内部）；左侧边栏列出所有有历史的竞品，点击切换；右侧按月份倒序展示，AI文本按 <span class="code">【xxx】</span> 段落拆分展示</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- SECTION: Trigger cheatsheet -->
+  <div class="sec">
+    <div class="sec-title">操作触发方式速查</div>
+    <div class="cheat">
+      <div class="cheat-row cheat-head">
+        <div class="cheat-cell">模块</div>
+        <div class="cheat-cell">触发方式</div>
+        <div class="cheat-cell">前置条件</div>
+      </div>
+      <div class="cheat-row">
+        <div class="cheat-cell"><span class="cheat-name">SERP 关键词排名</span></div>
+        <div class="cheat-cell"><pre class="cmd">node scrape-serp.js</pre></div>
+        <div class="cheat-cell" style="color:var(--text-2)">Chrome 已以 <code style="font-family:var(--mono);font-size:10.5px">--remote-debugging-port=9222</code> 启动，且已登录 SimilarWeb</div>
+      </div>
+      <div class="cheat-row">
+        <div class="cheat-cell"><span class="cheat-name">市场搜索量</span></div>
+        <div class="cheat-cell"><pre class="cmd">node scrape-market.js</pre></div>
+        <div class="cheat-cell" style="color:var(--text-2)">同上，且已登录 SimilarWeb Market Intelligence</div>
+      </div>
+      <div class="cheat-row">
+        <div class="cheat-cell"><span class="cheat-name">竞品定价</span></div>
+        <div class="cheat-cell"><pre class="cmd">node scrape-pricing.js</pre></div>
+        <div class="cheat-cell" style="color:var(--text-2)">Chrome 9222 端口；<span class="code">OPENAI_API_KEY</span> 已配置；中国大陆网络正常（Facebook 请求已自动屏蔽）</div>
+      </div>
+      <div class="cheat-row">
+        <div class="cheat-cell"><span class="cheat-name">竞品页面分析</span></div>
+        <div class="cheat-cell" style="color:var(--text-2)">从 Ahrefs 导出 CSV → 拖拽到看板「上传区」</div>
+        <div class="cheat-cell" style="color:var(--text-2)">看板已在浏览器打开（localhost:3456）</div>
+      </div>
+      <div class="cheat-row">
+        <div class="cheat-cell"><span class="cheat-name">AI 摘要 / 历史追踪</span></div>
+        <div class="cheat-cell" style="color:var(--text-2)">看板内点击「✨ 生成分析」按钮</div>
+        <div class="cheat-cell" style="color:var(--text-2)"><span class="code">OPENAI_API_KEY</span> 已配置；dashboard.js 正在运行</div>
+      </div>
+      <div class="cheat-row">
+        <div class="cheat-cell"><span class="cheat-name">启动看板 server</span></div>
+        <div class="cheat-cell"><pre class="cmd">node dashboard.js</pre></div>
+        <div class="cheat-cell" style="color:var(--text-2)">在 <span class="code">/Users/ruqing/lynote-monitor/</span> 目录下运行；访问 <span class="code">localhost:3456</span></div>
+      </div>
+    </div>
+
+    <div class="note-box">
+      <strong>飞书 Base：</strong><span style="font-family:var(--mono);font-size:11px">Te84bwMQFaouFnsxmJUc7P3bn5c</span>
+      <strong>API 代理：</strong><span style="font-family:var(--mono);font-size:11px">api.apimart.ai/v1</span>（GPT-4o，实际返回 SSE 流式格式，dashboard.js 已做兼容解析）
+      <strong>凭据：</strong>全部存 <span style="font-family:var(--mono);font-size:11px">.env</span>，不进 git
+    </div>
+  </div>
+
+</div>
