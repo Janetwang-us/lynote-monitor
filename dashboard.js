@@ -175,9 +175,26 @@ const server = http.createServer(async (req, res) => {
         max_tokens: 2000,
         stream: false,
         messages: [{ role: 'user', content: prompt }],
-      }, { headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' } });
+      }, {
+        headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
+        responseType: 'text',
+        transformResponse: [d => d],
+      });
 
-      const summary = aiRes.data.choices?.[0]?.message?.content?.trim() || '无结果';
+      const raw = aiRes.data || '';
+      let summary;
+      if (typeof raw === 'string' && raw.includes('data:')) {
+        summary = raw.split('\n')
+          .filter(l => l.startsWith('data: ') && l.trim() !== 'data: [DONE]')
+          .map(l => { try { return JSON.parse(l.slice(6)); } catch(e) { return null; } })
+          .filter(Boolean)
+          .flatMap(c => c.choices || [])
+          .map(c => c.delta?.content || '')
+          .join('') || '无结果';
+      } else {
+        const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        summary = parsed.choices?.[0]?.message?.content?.trim() || '无结果';
+      }
       const cache = loadCache();
       cache[keyword] = summary;
       if (dataMonth) { cache.__months__ = cache.__months__ || {}; cache.__months__[keyword] = dataMonth; }
@@ -187,6 +204,75 @@ const server = http.createServer(async (req, res) => {
       const msg = e.response?.data?.error?.message || e.message;
       return send(res, 500, { error: msg });
     }
+  }
+
+  if (req.url === '/api/cp-history' && req.method === 'GET') {
+    try {
+      const tableId = process.env.FEISHU_CP_HISTORY_TABLE_ID;
+      if (!tableId) return send(res, 200, { data: {} });
+      const token = await getFeishuToken(process.env.FEISHU_APP_ID, process.env.FEISHU_APP_SECRET);
+      const items = await fetchAllRecords(token, process.env.FEISHU_BASE_TOKEN, tableId);
+      const grouped = {};
+      for (const item of items) {
+        const f = item.fields;
+        const domain = f['域名'] || '';
+        const month = f['月份'] || '';
+        if (!domain || !month) continue;
+        if (!grouped[domain]) grouped[domain] = {};
+        grouped[domain][month] = {
+          aiText:     f['AI分析'] || '',
+          currTraffic:f['当期流量'] || 0,
+          prevTraffic:f['上期流量'] || 0,
+          changePct:  f['变化幅度%'] ?? null,
+          newPages:   f['新增页面数'] ?? null,
+          dataPeriod: f['数据周期'] || '',
+          savedAt:    f['保存时间'] || '',
+        };
+      }
+      return send(res, 200, { data: grouped });
+    } catch(e) { return send(res, 500, { error: e.message }); }
+  }
+
+  if (req.url === '/api/cp-history' && req.method === 'POST') {
+    try {
+      const tableId = process.env.FEISHU_CP_HISTORY_TABLE_ID;
+      if (!tableId) return send(res, 200, { ok: true, skipped: true });
+      const { domain, month, aiText, currTraffic, prevTraffic, changePct, newPages, dataPeriod } = await readBody(req);
+      const token = await getFeishuToken(process.env.FEISHU_APP_ID, process.env.FEISHU_APP_SECRET);
+      const base = process.env.FEISHU_BASE_TOKEN;
+      const savedAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
+      const fields = {
+        '域名': domain, '月份': month, 'AI分析': aiText,
+        '当期流量': currTraffic || 0, '上期流量': prevTraffic || 0,
+        '变化幅度%': changePct ?? 0, '新增页面数': newPages || 0,
+        '数据周期': dataPeriod || '', '保存时间': savedAt,
+      };
+      const filter = `AND(CurrentValue.[域名]="${domain}",CurrentValue.[月份]="${month}")`;
+      const listRes = await axios.get(
+        `https://open.feishu.cn/open-apis/bitable/v1/apps/${base}/tables/${tableId}/records`,
+        { headers: { Authorization: 'Bearer ' + token }, params: { filter, page_size: 5 } }
+      );
+      const existing = listRes.data.data?.items || [];
+      if (existing.length > 0) {
+        const [first, ...rest] = existing;
+        await axios.put(
+          `https://open.feishu.cn/open-apis/bitable/v1/apps/${base}/tables/${tableId}/records/${first.record_id}`,
+          { fields }, { headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' } }
+        );
+        for (const r of rest) {
+          await axios.delete(
+            `https://open.feishu.cn/open-apis/bitable/v1/apps/${base}/tables/${tableId}/records/${r.record_id}`,
+            { headers: { Authorization: 'Bearer ' + token } }
+          );
+        }
+      } else {
+        await axios.post(
+          `https://open.feishu.cn/open-apis/bitable/v1/apps/${base}/tables/${tableId}/records`,
+          { fields }, { headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' } }
+        );
+      }
+      return send(res, 200, { ok: true });
+    } catch(e) { return send(res, 500, { error: e.message }); }
   }
 
   // 截图静态文件服务
