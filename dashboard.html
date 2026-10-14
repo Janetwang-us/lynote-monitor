@@ -2093,15 +2093,15 @@ function cpParseCSV(text) {
     if (!f[0]) continue;
     function n(idx){ var v=parseFloat((f[idx]||'').replace(/,/g,'')); return isNaN(v)?0:v; }
     pages.push({
-      url:f[0], status:f[1]||'', ur:n(2),
-      prevTraffic:n(3), currTraffic:n(4), trafficChange:n(5),
-      prevTrafficVal:n(6), currTrafficVal:n(7), trafficValChange:n(8),
-      currRD:n(9), prevKeywords:n(10), currKeywords:n(11), keywordsChange:n(12),
-      prevTopKw:f[13]||'', currTopKw:f[14]||'',
-      prevTopKwCountry:f[15]||'', currTopKwCountry:f[16]||'',
-      prevTopKwVol:n(17), currTopKwVol:n(18),
-      prevTopKwPos:n(19), currTopKwPos:n(20),
-      topKwPosChange:n(21), pageType:f[22]||''
+      url:f[0], status:f[1]||'', ur:n(3),
+      prevTraffic:n(4), currTraffic:n(5), trafficChange:n(6),
+      prevTrafficVal:n(7), currTrafficVal:n(8), trafficValChange:n(9),
+      currRD:n(10), prevKeywords:n(11), currKeywords:n(12), keywordsChange:n(13),
+      prevTopKw:f[14]||'', currTopKw:f[15]||'',
+      prevTopKwCountry:f[16]||'', currTopKwCountry:f[17]||'',
+      prevTopKwVol:n(18), currTopKwVol:n(19),
+      prevTopKwPos:n(20), currTopKwPos:n(21),
+      topKwPosChange:n(22), pageType:f[23]||''
     });
   }
   return pages;

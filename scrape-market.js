@@ -6,7 +6,7 @@ require('dotenv').config();
 
 const KEYWORDS = ['ai detector','humanize ai','youtube transcript','youtube video summarizer','note ai','compress image','compress pdf','video to text','audio to text'];
 const CDP_URL = 'http://127.0.0.1:9222';
-const MAX_ATTEMPTS = 5;
+const MAX_ATTEMPTS = 10;
 
 // ── 通用工具 ──────────────────────────────────────────────────────
 function isBrowserClosed(err) {
@@ -273,9 +273,9 @@ async function scrapeMarket(page, keyword) {
   try {
     await page.waitForFunction(
       () => document.body?.innerText?.includes('时段对比'),
-      { timeout: 150000 }
+      { timeout: 300000 }
     );
-    await sleep(5000); // 等剩余内容（国家表、关键词列表）也渲染完
+    await sleep(10000); // 等剩余内容（国家表、关键词列表）也渲染完
   } catch(e) {
     console.log('  ⚠️  等待超时，尝试读取当前内容');
   }
@@ -289,6 +289,9 @@ async function scrapeMarket(page, keyword) {
   const data = parsePageText(lines, keyword);
   console.log(`  搜索量: ${data.lastMonthVolume} → ${data.thisMonthVolume} (${data.volumeChangePct}%)`);
   console.log(`  国家: ${data.top5Countries.length}条 | 新兴: ${data.emergingCount} | 下滑: ${data.decliningCount} | 主词: ${data.mainKeywords.length}条`);
+  if (data.lastMonthVolume === null && data.thisMonthVolume === null) {
+    throw new Error('搜索量数据为空，页面可能未加载完成');
+  }
 
   // 点击卡片获取新兴/下滑关键词详细列表
   const emergingKeywords  = await scrapeCardKeywords(page, '新兴关键词',       data.emergingCount);
