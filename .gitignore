@@ -5,3 +5,5 @@ node_modules/
 *.xlsx
 pricing-urls.json
 ai-cache.json
+kol-discovery/*.json
+kol-discovery/runs/

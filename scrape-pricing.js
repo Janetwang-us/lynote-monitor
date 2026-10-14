@@ -51,13 +51,22 @@ async function capturePricingSection(page) {
     window.scrollBy(0, 300);
   });
   await sleep(600);
-  // 从当前滚动位置截取 1600px 高区域（覆盖多个套餐卡片）
   const scrollY = await page.evaluate(() => window.scrollY);
-  const vpW    = await page.evaluate(() => window.innerWidth);
-  return page.screenshot({
-    type: 'jpeg', quality: 65,
-    clip: { x: 0, y: scrollY, width: Math.min(vpW, 1400), height: 1600 },
-  });
+  const vpW     = await page.evaluate(() => window.innerWidth);
+  const pageH   = await page.evaluate(() => document.documentElement.scrollHeight);
+  const clipW   = Math.min(vpW || 1280, 1400);
+  const clipH   = Math.min(1600, Math.max(0, pageH - scrollY));
+  if (clipW <= 0 || clipH <= 0) {
+    return page.screenshot({ type: 'jpeg', quality: 65 });
+  }
+  try {
+    return await page.screenshot({
+      type: 'jpeg', quality: 65,
+      clip: { x: 0, y: scrollY, width: clipW, height: clipH },
+    });
+  } catch (e) {
+    return page.screenshot({ type: 'jpeg', quality: 65 });
+  }
 }
 
 // 解析 SSE 流式响应（部分 API 代理强制返回 stream 格式）

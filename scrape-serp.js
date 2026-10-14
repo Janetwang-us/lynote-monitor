@@ -30,7 +30,7 @@ async function connectBrowser(retries = 5, delayMs = 3000) {
 // ── 在已登录的默认 context 里新建 page，用完后关闭 ─────────────────
 async function getIsolatedPage(browser) {
   const contexts = browser.contexts();
-  const ctx = contexts.length > 0 ? contexts[0] : await browser.newContext();
+  const ctx = contexts.find(c => c.pages().length > 0) || contexts[0] || await browser.newContext();
   const page = await ctx.newPage();
   const cleanup = async () => {
     try { await page.close(); } catch (_) {}
@@ -95,12 +95,15 @@ async function saveToFeishu(token, fields) {
 async function scrapeSERP(page, keyword) {
   const encoded = encodeURIComponent(keyword);
   // URL 中月份固定为最新月，若需自动取当月可动态生成
-  const url = 'https://sim.3ue.com/#/digitalsuite/acquisition/keyword/organic/search/999/2026.06-2026.06/keywordAnalysis_2?keyword=' + encoded + '&tab=0&mtd=false&webSource=Total&selectedPageTab=Total&graphDuration=1m&timeGranularity=Weekly&graphType=1&category=All';
+  const now = new Date();
+  const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const ym = `${prev.getFullYear()}.${String(prev.getMonth() + 1).padStart(2, '0')}`;
+  const url = `https://sim.3ue.com/#/digitalsuite/acquisition/keyword/organic/search/999/${ym}-${ym}/keywordAnalysis_2?keyword=${encoded}&tab=0&mtd=false&webSource=Total&selectedPageTab=Total&graphDuration=1m&timeGranularity=Weekly&graphType=1&category=All`;
   console.log('  → 抓取:', keyword);
 
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
   // 等待排名最高的网址列出现（表格完全渲染）
-  await page.waitForSelector('span.url-cell-content', { timeout: 30000 });
+  await page.waitForSelector('span.url-cell-content', { timeout: 90000 });
   await page.waitForTimeout(500);
 
   // 滚动表格内部容器，触发虚拟滚动，加载所有行的 clicks/change 数据

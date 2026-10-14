@@ -171,14 +171,15 @@ const server = http.createServer(async (req, res) => {
       const prompt = fullPrompt || `你是一位 SEO 竞品分析专家。以下是关键词「${keyword}」在 SimilarWeb 的 SERP 竞品数据（May 2026，全球）：\n\n${tableText}\n\n请用中文简洁分析（200字以内）：\n1. 谁是当前流量最强的竞品？\n2. 哪些网站在快速增长（潜在威胁）？\n3. 哪些网站在明显下滑（机会窗口）？\n4. 对 Lynote 有什么竞争启示？`;
 
       const aiRes = await axios.post(base + '/chat/completions', {
-        model: 'gpt-4o',
-        max_tokens: 2000,
+        model: 'gemini-3.7-flash',
+        max_tokens: 8000,
         stream: false,
         messages: [{ role: 'user', content: prompt }],
       }, {
         headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
         responseType: 'text',
         transformResponse: [d => d],
+        timeout: 120000,
       });
 
       const raw = aiRes.data || '';
@@ -201,7 +202,8 @@ const server = http.createServer(async (req, res) => {
       saveCache(cache);
       return send(res, 200, { summary });
     } catch (e) {
-      const msg = e.response?.data?.error?.message || e.message;
+      console.error('[/api/summary 错误]', e.constructor.name, e.message, e.stack?.split('\n')[1]);
+      const msg = e.response?.data?.error?.message || e.message || String(e);
       return send(res, 500, { error: msg });
     }
   }

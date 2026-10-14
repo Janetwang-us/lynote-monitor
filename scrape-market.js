@@ -6,7 +6,7 @@ require('dotenv').config();
 
 const KEYWORDS = ['ai detector','humanize ai','youtube transcript','youtube video summarizer','note ai','compress image','compress pdf','video to text','audio to text'];
 const CDP_URL = 'http://127.0.0.1:9222';
-const MAX_ATTEMPTS = 3;
+const MAX_ATTEMPTS = 5;
 
 // ── 通用工具 ──────────────────────────────────────────────────────
 function isBrowserClosed(err) {
@@ -30,7 +30,7 @@ async function connectBrowser(retries = 5, delayMs = 3000) {
 
 async function getIsolatedPage(browser) {
   const contexts = browser.contexts();
-  const ctx = contexts.length > 0 ? contexts[0] : await browser.newContext();
+  const ctx = contexts.find(c => c.pages().length > 0) || contexts[0] || await browser.newContext();
   const page = await ctx.newPage();
   return { page, cleanup: async () => { try { await page.close(); } catch (_) {} } };
 }
@@ -273,9 +273,9 @@ async function scrapeMarket(page, keyword) {
   try {
     await page.waitForFunction(
       () => document.body?.innerText?.includes('时段对比'),
-      { timeout: 30000 }
+      { timeout: 150000 }
     );
-    await sleep(1500); // 等剩余内容（国家表、关键词列表）也渲染完
+    await sleep(5000); // 等剩余内容（国家表、关键词列表）也渲染完
   } catch(e) {
     console.log('  ⚠️  等待超时，尝试读取当前内容');
   }
