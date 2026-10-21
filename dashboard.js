@@ -288,6 +288,22 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(404); return res.end();
   }
 
+  if (req.url === '/api/cp-backup-save' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => body += chunk);
+    req.on('end', () => {
+      try {
+        const dataDir = path.join(__dirname, 'data');
+        if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir);
+        fs.writeFileSync(path.join(dataDir, 'cp-backup.json'), body);
+        send(res, 200, { ok: true });
+      } catch(e) {
+        send(res, 500, { error: e.message });
+      }
+    });
+    return;
+  }
+
   if (req.url === '/api/pricing' && req.method === 'GET') {
     try {
       const token = await getFeishuToken(process.env.FEISHU_APP_ID, process.env.FEISHU_APP_SECRET);

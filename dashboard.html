@@ -2231,7 +2231,7 @@ function cpConfirmUpload() {
     if (totalCounts[domain] !== null) cpData.totalCounts[domain] = totalCounts[domain];
   });
   cpSaveToStorage();
-  cpPendingFiles = null; cpRenderAll();
+  cpPendingFiles = null; cpRenderAll(); cpAutoBackup();
 }
 
 function cpDomainStats(domain) {
@@ -2306,6 +2306,26 @@ function cpClearAll() {
   if (uz) uz.style.display = '';
   if (ct) { ct.style.display = 'none'; ct.innerHTML = ''; }
   cpActiveSub = 'overview';
+}
+
+function cpAutoBackup() {
+  var backup = {};
+  var idxStr = localStorage.getItem(CP_INDEX_KEY);
+  if (idxStr) {
+    backup[CP_INDEX_KEY] = JSON.parse(idxStr);
+    (backup[CP_INDEX_KEY].domains || []).forEach(function(d) {
+      var s = localStorage.getItem(cpDomainKey(d));
+      if (s) backup[cpDomainKey(d)] = JSON.parse(s);
+    });
+  } else if (cpData) {
+    backup[CP_INDEX_KEY] = { currentDate: cpData.currentDate, prevDate: cpData.prevDate, totalCounts: cpData.totalCounts||{}, domains: Object.keys(cpData.competitors) };
+    Object.keys(cpData.competitors).forEach(function(d) {
+      var comp = cpData.competitors[d];
+      backup[cpDomainKey(d)] = { pages: comp.pages, exportedCount: comp.exportedCount, isLynote: comp.isLynote };
+    });
+  }
+  if (!backup[CP_INDEX_KEY]) return;
+  fetch('/api/cp-backup-save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(backup) }).catch(function(){});
 }
 
 function cpExportBackup() {
